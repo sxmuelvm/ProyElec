@@ -21,7 +21,7 @@
     <nav class="menu__nav">
       {% if es_admin %}
         <span class="menu__titulo">Administración</span>
-        {% for endpoint, texto, ic in [('admin.salas', 'Salas', 'salas'), ('admin.usuarios', 'Usuarios', 'usuarios'), ('admin.accesos', 'Accesos', 'accesos'), ('admin.generar_clave', 'Generar clave', 'clave'), ('admin.auditoria', 'Auditoría', 'auditoria')] %}
+        {% for endpoint, texto, ic in [('admin.monitoreo', 'Monitoreo', 'monitoreo'), ('admin.salas', 'Salas', 'salas'), ('admin.usuarios', 'Usuarios', 'usuarios'), ('admin.accesos', 'Accesos', 'accesos'), ('admin.generar_clave', 'Generar clave', 'clave'), ('admin.auditoria', 'Auditoría', 'auditoria'), ('admin.configuracion', 'Configuración', 'config')] %}
         <a class="menu__enlace{{ ' menu__enlace--activo' if ruta == endpoint }}" href="{{ url_for(endpoint) }}"{% if ruta == endpoint %} aria-current="page"{% endif %}>{{ icono(ic) }}{{ texto }}</a>
         {% endfor %}
         <span class="menu__titulo">Ingreso</span>
@@ -43,7 +43,7 @@
         {{ icono('menu') }}<span class="sr">Abrir menú</span>
       </button>
       <span class="barra__titulo">{% block titulo_barra %}{{ self.titulo() }}{% endblock %}</span>
-      {% if not es_admin %}
+      {% if not es_admin and modo_auth == '2FA_ADMIN' %}
       <button class="boton boton--secundario boton--chico barra__pedir" type="button" disabled
               data-pedir-clave data-url="{{ url_for('api.solicitar_clave') }}" aria-label="Pedir nueva clave" title="Comprobando su clave…">
         {{ icono('clave') }}<span class="barra__pedir-texto">Pedir nueva clave</span>

@@ -5,7 +5,7 @@
 <main class="acceso" data-acceso data-area="{{ sala.id_area }}"
       data-url-tarjeta="{{ url_for('api.acceso_tarjeta') }}" data-url-clave="{{ url_for('api.acceso_clave') }}"
       data-url-solicitar="{{ url_for('api.solicitar_clave') }}"
-      data-longitudes="{{ longitudes_tarjeta | join(',') }}">
+      data-longitudes="{{ longitudes_tarjeta | join(',') }}" data-modo="{{ modo_auth }}">
   <div class="acceso__fondo" aria-hidden="true">
     <img src="{{ url_for('static', filename='img/foco_apagado.png') }}" alt="" width="1920" height="1080">
     <img class="acceso__encendido" src="{{ url_for('static', filename='img/foco_encendido.png') }}" alt="" width="1920" height="1080">
@@ -20,7 +20,7 @@
   </div>
 
   <form class="acceso__panel" data-acceso-formulario novalidate>
-    <span class="acceso__paso" data-acceso-paso>Paso 1 de 2</span>
+    <span class="acceso__paso" data-acceso-paso>{{ 'Paso 1 de 1' if modo_auth == '1FA' else 'Paso 1 de 2' }}</span>
     <label class="acceso__etiqueta" for="campo-acceso" data-acceso-etiqueta>Código de tarjeta</label>
     <div class="acceso__fila">
       <input class="acceso__entrada" id="campo-acceso" type="text" autocomplete="off" autocapitalize="characters"

@@ -1,0 +1,18 @@
+# /etc/fail2ban/jail.d/tecnotech.local
+# 5 fallos (login, segundo factor o código de sala) en 10 minutos = IP bloqueada 30 minutos.
+[tecnotech]
+enabled  = true
+filter   = tecnotech
+logpath  = /var/log/tecnotech/app.log
+backend  = auto
+port     = http,https
+maxretry = 5
+findtime = 10m
+bantime  = 30m
+# No bloquear la propia máquina ni la PC anfitriona de VMware durante las pruebas:
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled  = true
+maxretry = 3
+bantime  = 1h

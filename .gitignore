@@ -1,6 +1,17 @@
+# Credenciales: nunca al repositorio
 .env
+# Entornos virtuales de Python
 env/
 venv/
+.venv/
 __pycache__/
 *.pyc
+# Registros de la aplicación (Fail2Ban los lee en el servidor)
+logs/
+*.log
+# Archivos del sistema / editores
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
 _obsoletos/

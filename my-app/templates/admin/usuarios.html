@@ -6,7 +6,7 @@
 {% set mostrar_formulario = editando or nuevo or errores %}
 {% set v = datos or {} %}
 {% macro valor(campo_datos, campo_bd) -%}
-{{ v.get(campo_datos, '') if datos else (usuario[campo_bd] if editando else '') }}
+{{ (v.get(campo_datos) or '') if datos else ((usuario[campo_bd] or '') if editando else '') }}
 {%- endmacro %}
 <div class="encabezado">
   <div>
@@ -28,28 +28,34 @@
     {% if aviso %}<div class="panel__cuerpo"><div class="aviso aviso--info">{{ aviso }}</div></div>{% endif %}
     <div class="tabla-contenedor">
       <table class="tabla">
-        <thead><tr><th scope="col">Usuario</th><th scope="col">Cédula</th><th scope="col">Tarjeta</th><th scope="col">Rol</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Cédula</th><th scope="col">Tarjeta</th><th scope="col">Rol</th><th scope="col">Autenticador</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
         <tbody>
         {% for u in usuarios %}
           <tr>
             <td><strong>{{ u.nombre_usuario }} {{ u.apellido_usuario }}</strong><span class="tabla__sub">{{ u.correo }}</span></td>
             <td class="mono">{{ u.cedula }}</td>
-            <td class="mono">{{ u.codigo_tarjeta }}</td>
+            <td class="mono">{{ u.codigo_tarjeta or '—' }}</td>
             <td>{{ 'Administrador' if u.id_rol == 1 else 'Usuario' }}</td>
+            <td>{% if u.tiene_autenticador %}<span class="insignia insignia--vigente">Registrado</span>{% else %}<span class="insignia insignia--usada">Pendiente</span>{% endif %}</td>
             <td>
               <div class="acciones">
                 <a class="boton boton--secundario boton--chico" href="{{ url_for('admin.usuarios', editar=u.id_usuario) }}">Editar</a>
-                {% if u.id_usuario != sesion_id %}
-                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? También se borran sus accesos y claves.">
+                <form method="post" action="{{ url_for('admin.autenticador_usuario', id_usuario=u.id_usuario) }}"
+                      data-confirmar="{{ '¿Generar un autenticador nuevo para ' ~ u.nombre_usuario ~ '? El anterior dejará de funcionar.' if u.tiene_autenticador else '' }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
+                  <button class="boton boton--secundario boton--chico" type="submit">Autenticador</button>
+                </form>
+                {% if u.id_usuario != sesion_id %}
+                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Desactivar a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? Pierde sus salas, su tarjeta, su autenticador y el Wi-Fi; su historial se conserva.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Desactivar</button>
                 </form>
                 {% endif %}
               </div>
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="5" class="tabla__vacio">{{ 'No se encontraron usuarios con esa búsqueda.' if q else 'Aún no hay usuarios.' }}</td></tr>
+          <tr><td colspan="6" class="tabla__vacio">{{ 'No se encontraron usuarios con esa búsqueda.' if q else 'Aún no hay usuarios.' }}</td></tr>
         {% endfor %}
         </tbody>
       </table>
@@ -90,10 +96,17 @@
         {{ error_campo(errores, 'correo') }}
       </div>
       <div class="campo">
-        <label for="codigo_tarjeta">Código de tarjeta</label>
-        <input class="entrada entrada--mono" id="codigo_tarjeta" name="codigo_tarjeta" maxlength="{{ longitudes_tarjeta | max }}" required autocomplete="off"
-               value="{{ valor('tarjeta', 'codigo_tarjeta') }}" data-filtro="hex"{{ invalido(errores, 'codigo_tarjeta') }}>
-        <span class="campo__ayuda">{{ longitudes_tarjeta | join(' o ') }} caracteres hexadecimales (0-9, A-F).</span>
+        <label for="codigo_tarjeta">Código de tarjeta <span class="panel__nota">(opcional)</span></label>
+        <div class="buscador">
+          <input class="entrada entrada--mono" id="codigo_tarjeta" name="codigo_tarjeta" maxlength="{{ longitudes_tarjeta | max }}" autocomplete="off"
+                 value="{{ valor('tarjeta', 'codigo_tarjeta') }}" data-filtro="hex"{{ invalido(errores, 'codigo_tarjeta') }}>
+          {% if lector_habilitado %}
+          <button class="boton boton--secundario" type="button" data-lector-leer
+                  data-url-crear="{{ url_for('api.lector_crear') }}" data-url-captura="{{ url_for('api.lector_captura') }}"
+                  data-url-cancelar="{{ url_for('api.lector_cancelar') }}">{{ icono('lector') }}Leer con el lector</button>
+          {% endif %}
+        </div>
+        <span class="campo__ayuda" data-lector-mensaje>{{ longitudes_tarjeta | join(' o ') }} caracteres hexadecimales (0-9, A-F).{% if lector_habilitado %} O pulse «Leer con el lector» y acerque la tarjeta.{% endif %}</span>
         {{ error_campo(errores, 'codigo_tarjeta') }}
       </div>
       <div class="campo">
@@ -108,7 +121,7 @@
       <div class="campo">
         <label for="password">{{ 'Nueva contraseña' if editando else 'Contraseña' }}</label>
         <input class="entrada" id="password" name="password" type="password" maxlength="64" autocomplete="new-password"{{ ' required' if not editando }}{{ invalido(errores, 'password') }}>
-        <span class="campo__ayuda">{{ 'Déjela vacía para mantener la actual. ' if editando }}8 a 64 caracteres, con mayúscula, minúscula, número y símbolo; sin espacios.</span>
+        <span class="campo__ayuda">{{ 'Déjela vacía para mantener la actual. ' if editando }}8 a 64 caracteres, con mayúscula, minúscula, número y símbolo; sin espacios. También es la contraseña del Wi-Fi (usuario: la cédula).</span>
         {{ error_campo(errores, 'password') }}
       </div>
       <div class="acciones">
@@ -120,3 +133,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% if lector_habilitado %}<script src="{{ url_for('static', filename='js/lector.js') }}" defer></script>{% endif %}{% endblock %}

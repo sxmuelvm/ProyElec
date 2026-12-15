@@ -1,62 +1,107 @@
-"""Conexión a MySQL con usertech. Local por host, en la nube por socket de Cloud SQL."""
+"""Conexión a MariaDB/MySQL con SQLAlchemy (usuario usertech).
+
+Local o servidor Linux: por host y puerto. Cloud Run: por el socket de Cloud SQL.
+Cada hilo usa su propia sesión (scoped_session); Flask la cierra al terminar la petición
+y el hilo del Arduino abre y cierra la suya con `sesion()`.
+"""
 import logging
 import os
 from contextlib import contextmanager
 
-import mysql.connector
-from mysql.connector import pooling
+from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
+from sqlalchemy.orm import scoped_session, sessionmaker
 
 log = logging.getLogger(__name__)
-_pool = None
+_motor = None
+_fabrica = scoped_session(sessionmaker(autoflush=True, expire_on_commit=False))
 
 
-def _crear_pool():
-    datos = dict(
-        user=os.environ["DB_USER"],
-        password=os.environ["DB_PASS"],
+def _crear_motor():
+    url = URL.create(
+        "mysql+pymysql",
+        username=os.environ["DB_USER"],
+        password=os.environ["DB_PASS"],                    # URL.create escapa caracteres especiales
+        host=None if os.environ.get("INSTANCE_UNIX_SOCKET") else os.environ.get("DB_HOST", "localhost"),
+        port=None if os.environ.get("INSTANCE_UNIX_SOCKET") else int(os.environ.get("DB_PORT", "3306")),
         database=os.environ["DB_NAME"],
-        charset="utf8mb4",
-        collation="utf8mb4_general_ci",
-        time_zone=os.environ.get("DB_ZONA_HORARIA", "-05:00"),   # hora de Ecuador
-        autocommit=False,
+        query={"charset": "utf8mb4"},
     )
+    argumentos = {
+        "init_command": "SET time_zone = '%s'" % _zona_horaria(),   # hora de Ecuador en NOW()/CURDATE()
+    }
     socket = os.environ.get("INSTANCE_UNIX_SOCKET")
     if socket:
-        datos["unix_socket"] = socket
-    else:
-        datos["host"] = os.environ.get("DB_HOST", "localhost")
-        datos["port"] = int(os.environ.get("DB_PORT", "3306"))
-    return pooling.MySQLConnectionPool(pool_name="tecnotech", pool_size=5, **datos)
+        argumentos["unix_socket"] = socket
+    return create_engine(
+        url,
+        connect_args=argumentos,
+        pool_size=5,
+        max_overflow=5,
+        pool_pre_ping=True,          # detecta conexiones caídas (p. ej. tras reiniciar MariaDB)
+        pool_recycle=1800,
+        echo=False,
+        hide_parameters=True,        # los valores de las consultas nunca aparecen en los logs
+    )
+
+
+def _zona_horaria():
+    zona = os.environ.get("DB_ZONA_HORARIA", "-05:00").strip()
+    # Solo se acepta el formato ±HH:MM para que no pueda inyectarse SQL desde el .env
+    if len(zona) == 6 and zona[0] in "+-" and zona[1:3].isdigit() and zona[3] == ":" and zona[4:].isdigit():
+        return zona
+    raise RuntimeError("DB_ZONA_HORARIA debe tener el formato ±HH:MM, por ejemplo -05:00.")
+
+
+def motor():
+    global _motor
+    if _motor is None:
+        _motor = _crear_motor()
+        _fabrica.configure(bind=_motor)
+    return _motor
+
+
+def Sesion():
+    """Sesión de SQLAlchemy del hilo actual."""
+    motor()
+    return _fabrica()
+
+
+def cerrar_sesion_hilo(_error=None):
+    """Devuelve la conexión al pool. Flask la llama al terminar cada petición."""
+    _fabrica.remove()
 
 
 @contextmanager
-def cursor():
-    """Entrega un cursor de diccionarios; confirma al terminar o revierte si hay error."""
-    global _pool
-    if _pool is None:
-        _pool = _crear_pool()
-    con = _pool.get_connection()
-    cur = con.cursor(dictionary=True)
+def sesion():
+    """Bloque transaccional: confirma al terminar o revierte si hay error.
+
+    Se puede anidar: solo el bloque más externo confirma. Así una operación compuesta
+    (por ejemplo, crear un usuario y sus credenciales Wi-Fi) se guarda completa o nada.
+    """
+    s = Sesion()
+    profundidad = s.info.get("profundidad", 0)
+    s.info["profundidad"] = profundidad + 1
     try:
-        yield cur
-        con.commit()
+        yield s
+        if profundidad == 0:
+            s.commit()
+        else:
+            s.flush()
     except Exception:
-        con.rollback()
+        if profundidad == 0:
+            s.rollback()
         raise
     finally:
-        cur.close()
-        con.close()
+        s.info["profundidad"] = profundidad
 
 
-def consultar(sql, parametros=(), uno=False):
-    """SELECT parametrizado. uno=True devuelve una fila o None."""
-    with cursor() as cur:
-        cur.execute(sql, parametros)
-        return cur.fetchone() if uno else cur.fetchall()
+def filas(resultado):
+    """Convierte un resultado de SQLAlchemy en una lista de diccionarios."""
+    return [dict(fila) for fila in resultado.mappings()]
 
 
-def ejecutar(sql, parametros=()):
-    """INSERT/UPDATE/DELETE parametrizado. Devuelve (filas_afectadas, ultimo_id)."""
-    with cursor() as cur:
-        cur.execute(sql, parametros)
-        return cur.rowcount, cur.lastrowid
+def fila(resultado):
+    """Primera fila como diccionario, o None."""
+    primera = resultado.mappings().first()
+    return dict(primera) if primera is not None else None

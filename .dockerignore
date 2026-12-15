@@ -9,3 +9,6 @@ _obsoletos/
 database/
 *.zip
 *.ps1
+logs/
+arduino/
+herramientas/

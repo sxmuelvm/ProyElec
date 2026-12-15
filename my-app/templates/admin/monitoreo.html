@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono %}
+{% block titulo %}Monitoreo{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Monitoreo en vivo</h1>
+    <p>Nodo ambiental (temperatura, humedad y ventilador) y lector de acceso de la
+      {{ configuracion.nombre_area_lector or 'sala sin asignar' }} · modo {{ modos_auth[configuracion.modo_auth] }}.</p>
+  </div>
+  <a class="boton boton--secundario" href="{{ url_for('admin.configuracion') }}">{{ icono('config') }}Configuración</a>
+</div>
+
+<div class="monitoreo" data-monitoreo data-url="{{ url_for('api.panel') }}" data-umbral="{{ configuracion.umbral_alerta }}">
+  <div class="indicadores">
+    <section class="indicador" data-indicador-temperatura>
+      <span class="indicador__titulo">{{ icono('termometro') }}Temperatura</span>
+      <span class="indicador__valor" data-valor-temperatura>—</span>
+      <span class="indicador__nota">Umbral de alerta {{ '%.1f' | format(configuracion.umbral_alerta) }} °C</span>
+    </section>
+    <section class="indicador">
+      <span class="indicador__titulo">Humedad</span>
+      <span class="indicador__valor" data-valor-humedad>—</span>
+      <span class="indicador__nota" data-valor-hora>Sin lecturas</span>
+    </section>
+    <section class="indicador">
+      <span class="indicador__titulo">Ventilador (PWM)</span>
+      <span class="indicador__valor" data-valor-pwm>—</span>
+      <div class="medidor"><span data-medidor-pwm></span></div>
+    </section>
+    <section class="indicador" data-indicador-lector>
+      <span class="indicador__titulo">{{ icono('lector') }}Lector</span>
+      <span class="indicador__valor indicador__valor--texto" data-lector-estado>—</span>
+      <span class="indicador__nota" data-lector-puerto></span>
+    </section>
+  </div>
+
+  <div class="rejilla rejilla--formulario">
+    <section class="panel">
+      <div class="panel__cabecera"><h2>Temperatura · últimas lecturas guardadas</h2></div>
+      <div class="panel__cuerpo">
+        <svg class="grafico" viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Gráfico de temperatura" data-grafico>
+          <line class="grafico__umbral" x1="0" x2="600" y1="0" y2="0" data-grafico-umbral></line>
+          <polyline class="grafico__linea" points="" data-grafico-linea></polyline>
+        </svg>
+        <div class="grafico__eje"><span data-grafico-inicio></span><span data-grafico-fin></span></div>
+        <p class="panel__nota">Últimas 24 h: mínima {{ resumen.minima if resumen.minima is not none else '—' }} °C ·
+          máxima {{ resumen.maxima if resumen.maxima is not none else '—' }} °C ·
+          promedio {{ resumen.promedio if resumen.promedio is not none else '—' }} °C ·
+          {{ resumen.alertas }} lecturas en alerta de {{ resumen.lecturas }}.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__cabecera"><h2>Acceso en vivo</h2></div>
+      <div class="panel__cuerpo formulario">
+        <div class="vivo" data-vivo>
+          <span class="vivo__fase" data-vivo-fase>Reposo</span>
+          <span class="vivo__usuario" data-vivo-usuario></span>
+          <div class="vivo__digitos" data-vivo-digitos aria-label="Dígitos ingresados">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span class="panel__nota" data-vivo-tiempo></span>
+        </div>
+        <label class="interruptor">
+          <input type="checkbox" data-mostrar-codigo>
+          <span>Mostrar los dígitos (solo para la demostración)</span>
+        </label>
+        <div class="aviso aviso--info" data-vivo-ultimo>Sin eventos todavía.</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel__cabecera"><h2>Últimos eventos del lector</h2></div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Usuario</th><th scope="col">Tarjeta</th></tr></thead>
+        <tbody>
+        {% for r in eventos_lector %}
+          <tr>
+            <td class="mono">{{ r.fecha.strftime('%d/%m %H:%M:%S') }}</td>
+            <td>{{ r.descripcion }}</td>
+            <td>{% if r.cedula %}{{ r.nombre_usuario }} {{ r.apellido_usuario }}{% else %}—{% endif %}</td>
+            <td class="mono">{{ r.codigo_tarjeta or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="tabla__vacio">El lector aún no registra eventos.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel__cabecera"><h2>Lecturas guardadas recientes</h2></div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Temperatura</th><th scope="col">Humedad</th><th scope="col">PWM</th><th scope="col">Estado</th></tr></thead>
+        <tbody>
+        {% for l in lecturas %}
+          <tr>
+            <td class="mono">{{ l.fecha.strftime('%d/%m %H:%M:%S') }}</td>
+            <td>{{ '%.1f' | format(l.temperatura) }} °C</td>
+            <td>{{ '%.1f' | format(l.humedad) }} %</td>
+            <td>{{ l.pwm }} ({{ (l.pwm * 100 / 255) | round | int }} %)</td>
+            <td>{% if l.es_alerta %}<span class="insignia insignia--expirada">Alerta</span>{% else %}<span class="insignia insignia--vigente">Normal</span>{% endif %}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="tabla__vacio">Aún no hay lecturas. Conecte el Arduino (SERIAL_PUERTO en el .env).</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/monitoreo.js') }}" defer></script>{% endblock %}

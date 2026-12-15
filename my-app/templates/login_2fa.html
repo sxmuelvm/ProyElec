@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Verificación en dos pasos{% endblock %}
+{% block cuerpo %}
+<div class="login">
+  <section class="login__marca">
+    <img src="{{ url_for('static', filename='img/logo/logo.png') }}" alt="TecnoTech Ecuador" width="200" height="67">
+    <p class="login__lema">Control de acceso a las salas del Data Center de Monitoreo y Producción.</p>
+    <p class="login__pie">Acceso exclusivo para personal autorizado.</p>
+  </section>
+  <main class="login__formulario">
+    <div class="login__caja">
+      <div>
+        <h1>Verificación en dos pasos</h1>
+        <p>Abra su autenticador TecnoTech en el teléfono y escriba el código de {{ digitos }} dígitos.</p>
+      </div>
+      {% if error %}<div class="aviso aviso--error" role="alert">{{ error }}</div>{% endif %}
+      <form class="formulario" method="post" action="{{ url_for('auth.verificacion') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="campo">
+          <label for="codigo">Código del autenticador</label>
+          <input class="entrada entrada--mono entrada--codigo" id="codigo" name="codigo" type="text" inputmode="numeric"
+                 maxlength="{{ digitos }}" pattern="\d{ {{- digitos -}} }" autocomplete="one-time-code" required autofocus data-filtro="digitos">
+        </div>
+        <button class="boton boton--ancho" type="submit">Verificar</button>
+      </form>
+      <p class="panel__nota"><a class="enlace" href="{{ url_for('auth.login') }}">Volver al inicio de sesión</a></p>
+    </div>
+  </main>
+</div>
+{% endblock %}

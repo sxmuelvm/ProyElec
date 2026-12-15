@@ -1,45 +1,57 @@
-"""Modelo: consultas SQL de la tabla acceso_area (usuario / sala / fechas)."""
-from conexion.conexionBD import consultar, cursor
+"""Modelo: tabla acceso_area (usuario / sala / fechas)."""
+from sqlalchemy import case, func, select
 
-_ESTADO = ("CASE WHEN CURDATE() < a.fecha_desde THEN 'Programado' "
-           "WHEN CURDATE() > a.fecha_hasta THEN 'Vencido' ELSE 'Vigente' END AS estado")
+from conexion.conexionBD import Sesion, filas, sesion
+from models.entidades import AccesoArea, Area, Usuario
+
+_ESTADO = case((func.curdate() < AccesoArea.fecha_desde, "Programado"),
+               (func.curdate() > AccesoArea.fecha_hasta, "Vencido"),
+               else_="Vigente").label("estado")
 
 
 def listar():
-    return consultar(
-        "SELECT a.id_acceso_area, a.id_usuario, a.id_area, u.cedula, u.nombre_usuario, "
-        "u.apellido_usuario, ar.nombre_area, a.fecha_desde, a.fecha_hasta, " + _ESTADO + " "
-        "FROM acceso_area a JOIN usuarios u ON u.id_usuario = a.id_usuario "
-        "JOIN area ar ON ar.id_area = a.id_area "
-        "ORDER BY u.apellido_usuario, u.nombre_usuario")
+    consulta = (select(AccesoArea.id_acceso_area, AccesoArea.id_usuario, AccesoArea.id_area,
+                       Usuario.cedula, Usuario.nombre_usuario, Usuario.apellido_usuario,
+                       Area.nombre_area, AccesoArea.fecha_desde, AccesoArea.fecha_hasta, _ESTADO)
+                .join(Usuario, Usuario.id_usuario == AccesoArea.id_usuario)
+                .join(Area, Area.id_area == AccesoArea.id_area)
+                .where(Usuario.activo == 1)
+                .order_by(Usuario.apellido_usuario, Usuario.nombre_usuario))
+    return filas(Sesion().execute(consulta))
 
 
 def de_usuario(id_usuario):
-    """Áreas asignadas al usuario (puede tener una o varias)."""
-    return consultar(
-        "SELECT a.id_area, ar.nombre_area, a.fecha_desde, a.fecha_hasta, " + _ESTADO + " "
-        "FROM acceso_area a JOIN area ar ON ar.id_area = a.id_area "
-        "WHERE a.id_usuario = %s ORDER BY ar.id_area", (id_usuario,))
+    """Salas asignadas al usuario (puede tener una o varias)."""
+    consulta = (select(AccesoArea.id_area, Area.nombre_area, AccesoArea.fecha_desde,
+                       AccesoArea.fecha_hasta, _ESTADO)
+                .join(Area, Area.id_area == AccesoArea.id_area)
+                .where(AccesoArea.id_usuario == id_usuario).order_by(Area.id_area))
+    return filas(Sesion().execute(consulta))
 
 
 def permiso_vigente(id_usuario, id_area):
-    return consultar(
-        "SELECT 1 FROM acceso_area WHERE id_usuario = %s AND id_area = %s "
-        "AND CURDATE() BETWEEN fecha_desde AND fecha_hasta", (id_usuario, id_area),
-        uno=True) is not None
+    return Sesion().scalar(
+        select(AccesoArea.id_acceso_area).where(
+            AccesoArea.id_usuario == id_usuario, AccesoArea.id_area == id_area,
+            func.curdate().between(AccesoArea.fecha_desde, AccesoArea.fecha_hasta))) is not None
 
 
 def asignar(id_usuario, id_area, desde, hasta):
-    """Da acceso al área; si el usuario ya la tenía, solo actualiza las fechas
-    (la tabla no permite la misma área dos veces para el mismo usuario)."""
-    with cursor() as cur:
-        cur.execute("INSERT INTO acceso_area (id_usuario, id_area, fecha_desde, fecha_hasta) "
-                    "VALUES (%s, %s, %s, %s) "
-                    "ON DUPLICATE KEY UPDATE fecha_desde = VALUES(fecha_desde), "
-                    "fecha_hasta = VALUES(fecha_hasta)", (id_usuario, id_area, desde, hasta))
+    """Da acceso a la sala; si el usuario ya la tenía, solo actualiza las fechas
+    (la tabla no permite la misma sala dos veces para el mismo usuario)."""
+    with sesion() as s:
+        acceso = s.scalar(select(AccesoArea).where(AccesoArea.id_usuario == id_usuario,
+                                                   AccesoArea.id_area == id_area))
+        if acceso is None:
+            s.add(AccesoArea(id_usuario=id_usuario, id_area=id_area, fecha_desde=desde, fecha_hasta=hasta))
+        else:
+            acceso.fecha_desde, acceso.fecha_hasta = desde, hasta
 
 
 def eliminar(id_acceso):
-    with cursor() as cur:
-        cur.execute("DELETE FROM acceso_area WHERE id_acceso_area = %s", (id_acceso,))
-        return cur.rowcount
+    with sesion() as s:
+        acceso = s.get(AccesoArea, id_acceso)
+        if acceso is None:
+            return 0
+        s.delete(acceso)
+        return 1

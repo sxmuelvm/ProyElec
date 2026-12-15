@@ -10,6 +10,9 @@ _TEXTOS = {
     "CLAVE_EXPIRADA": "Intento con clave expirada",
     "CLAVE_BLOQUEADA": "Clave bloqueada por intentos",
     "SOLICITUD_CLAVE": "Solicitó una clave nueva",
+    "TOTP_INCORRECTO": "Código del autenticador incorrecto",
+    "TOTP_BLOQUEADO": "Tarjeta bloqueada por intentos",
+    "TIEMPO_AGOTADO": "No ingresó el código a tiempo en el lector",
 }
 
 
@@ -32,7 +35,8 @@ def para_admin():
 
 
 def para_usuario(id_usuario):
-    estado = clave_controller.estado_clave(id_usuario)
+    # La clave del administrador solo se muestra en el modo 2FA_ADMIN
+    estado = clave_controller.estado_clave(id_usuario) if clave_controller.modo() == "2FA_ADMIN" else None
     clave = None
     if estado:
         clave = {
@@ -52,6 +56,7 @@ def para_usuario(id_usuario):
         "motivo_no_pedir": motivo or "",
         "eventos": [{
             "texto": _TEXTOS.get(e["evento"], e["evento"]) +
+                     (" (lector)" if e["origen"] == "RFID" else "") +
                      (f' · {e["nombre_area"]}' if e["nombre_area"] else ""),
             "fecha": _hora(e["fecha"]),
         } for e in eventos],

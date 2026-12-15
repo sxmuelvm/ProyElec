@@ -9,6 +9,10 @@
   </div>
 </div>
 
+{% if modo_auth != '2FA_ADMIN' %}
+<div class="aviso aviso--info avisos">El modo actual es «{{ modos_auth[modo_auth] }}»: estas claves solo se usan cuando el modo es
+  «{{ modos_auth['2FA_ADMIN'] }}». Puede cambiarlo en <a class="enlace" href="{{ url_for('admin.configuracion') }}">Configuración</a>.</div>
+{% endif %}
 <div class="rejilla rejilla--clave">
   <div class="rejilla">
     <section class="panel">

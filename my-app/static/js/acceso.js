@@ -18,6 +18,7 @@
 
   var idArea = parseInt(raiz.getAttribute("data-area"), 10);
   var longitudes = raiz.getAttribute("data-longitudes").split(",").map(Number);
+  var modo = raiz.getAttribute("data-modo") || "2FA_ADMIN";      // 1FA | 2FA_TOTP | 2FA_ADMIN
   var estado = "tarjeta";
   var tarjeta = "";
   var ocupado = false;
@@ -32,7 +33,7 @@
   function pasoTarjeta() {
     estado = "tarjeta";
     tarjeta = "";
-    paso.textContent = "Paso 1 de 2";
+    paso.textContent = modo === "1FA" ? "Paso 1 de 1" : "Paso 1 de 2";
     etiqueta.textContent = "Código de tarjeta";
     campo.type = "text";
     campo.value = "";
@@ -48,7 +49,7 @@
   function pasoClave() {
     estado = "clave";
     paso.textContent = "Paso 2 de 2";
-    etiqueta.textContent = "Clave de acceso";
+    etiqueta.textContent = modo === "2FA_TOTP" ? "Código de su autenticador" : "Clave de acceso";
     campo.type = "password";
     campo.value = "";
     campo.maxLength = 4;
@@ -85,7 +86,8 @@
     var codigo = r.codigo;
     if (codigo === "INCORRECTA") {
       var n = r.intentos_restantes;
-      aviso("Clave incorrecta. Le " + (n === 1 ? "queda 1 intento." : "quedan " + n + " intentos."), "error");
+      aviso((modo === "2FA_TOTP" ? "Código incorrecto" : "Clave incorrecta") + ". Le " +
+            (n === 1 ? "queda 1 intento." : "quedan " + n + " intentos."), "error");
       campo.value = "";
       campo.focus();
       return;
@@ -94,7 +96,8 @@
     if (codigo === "SIN_ACCESO" || codigo === "TARJETA") { pasoTarjeta(); return; }
     if (["EXPIRADA", "USADA", "BLOQUEADA", "SIN_CLAVE"].indexOf(codigo) !== -1) {
       campo.value = "";
-      mostrarPedir(true);
+      if (modo === "2FA_ADMIN") { mostrarPedir(true); }     // pedir clave solo tiene sentido en este modo
+      if (modo === "2FA_TOTP" && codigo === "BLOQUEADA") { pasoTarjeta(); }
     }
   }
 
@@ -124,9 +127,12 @@
       ? window.TT.post(raiz.getAttribute("data-url-tarjeta"), { id_area: idArea, tarjeta: valor })
       : window.TT.post(raiz.getAttribute("data-url-clave"), { id_area: idArea, tarjeta: tarjeta, clave: valor });
     peticion.then(function (r) {
-      if (r.ok && estado === "tarjeta") {
+      if (r.ok && r.segundos) {
+        encender(r.segundos);                               // modo 1FA: la tarjeta basta
+      } else if (r.ok && estado === "tarjeta") {
         tarjeta = valor;
-        aviso("Tarjeta verificada. Ingrese su clave.", "exito");
+        aviso(modo === "2FA_TOTP" ? "Tarjeta verificada. Escriba el código de su autenticador."
+                                  : "Tarjeta verificada. Ingrese su clave.", "exito");
         pasoClave();
       } else if (r.ok) {
         encender(r.segundos);

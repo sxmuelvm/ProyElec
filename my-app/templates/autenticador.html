@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#14252B">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Autenticador · TecnoTech Ecuador</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body class="autenticador" data-autenticador data-digitos="{{ digitos }}" data-intervalo="{{ intervalo }}">
+  <main class="autenticador__caja">
+    <img class="autenticador__logo" src="{{ url_for('static', filename='img/logo/logo.png') }}" alt="TecnoTech Ecuador" width="168" height="56">
+    <h1 class="autenticador__titulo">Autenticador</h1>
+
+    <section class="oculto" data-vacio>
+      <p class="autenticador__texto">Este teléfono aún no tiene una llave. Pida al administrador que genere su autenticador
+        y escanee el código QR con la cámara.</p>
+      <details class="autenticador__manual">
+        <summary>Ingresar la llave a mano</summary>
+        <form class="formulario" data-manual novalidate>
+          <div class="campo">
+            <label for="cedula">Cédula</label>
+            <input class="entrada mono" id="cedula" inputmode="numeric" maxlength="10" data-filtro="digitos" required>
+          </div>
+          <div class="campo">
+            <label for="llave">Llave</label>
+            <input class="entrada mono" id="llave" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          </div>
+          <p class="campo__error oculto" data-manual-error></p>
+          <button class="boton boton--ancho" type="submit">Guardar</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="oculto" data-cuentas>
+      <ul class="autenticador__lista" data-lista></ul>
+      <p class="autenticador__texto">En el lector: acerque la tarjeta, escriba el código y pulse <strong>#</strong>.
+        La tecla <strong>*</strong> borra.</p>
+    </section>
+
+    <p class="autenticador__pie">La llave se guarda solo en este teléfono y el código se calcula aquí, sin internet.</p>
+  </main>
+  <template data-plantilla-cuenta>
+    <li class="autenticador__cuenta">
+      <div class="autenticador__nombre"><strong data-nombre></strong><span class="mono" data-cedula></span></div>
+      <div class="autenticador__codigo mono" data-codigo aria-live="polite">----</div>
+      <div class="autenticador__barra"><span data-barra></span></div>
+      <div class="autenticador__pie-cuenta">
+        <span data-restante></span>
+        <button class="boton boton--secundario boton--chico" type="button" data-quitar>Quitar</button>
+      </div>
+    </li>
+  </template>
+  <script src="{{ url_for('static', filename='js/validaciones.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/autenticador.js') }}" defer></script>
+</body>
+</html>

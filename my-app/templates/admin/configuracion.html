@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono, error_campo, invalido %}
+{% block titulo %}Configuración{% endblock %}
+{% block contenido %}
+{% set v = datos or {} %}
+{% macro valor(campo) -%}{{ v.get(campo, '') if datos else (cfg[campo] if cfg[campo] is not none else '') }}{%- endmacro %}
+<div class="encabezado">
+  <div>
+    <h1>Configuración</h1>
+    <p>Modo de autenticación del lector, sala protegida y monitoreo ambiental.</p>
+  </div>
+</div>
+
+<div class="rejilla rejilla--formulario">
+  <section class="panel">
+    <div class="panel__cabecera"><h2>Parámetros</h2></div>
+    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.configuracion') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <fieldset class="campo opciones">
+        <legend>Modo de autenticación</legend>
+        {% set modo_actual = v.get('modo_auth') if datos else cfg.modo_auth %}
+        {% for clave, texto in modos_auth.items() %}
+        <label class="opcion">
+          <input type="radio" name="modo_auth" value="{{ clave }}"{{ ' checked' if modo_actual == clave }}>
+          <span><strong>{{ texto }}</strong>
+            <span class="tabla__sub">{% if clave == '1FA' %}La tarjeta basta para abrir.
+            {% elif clave == '2FA_TOTP' %}Tarjeta y código de 4 dígitos del autenticador del usuario (cambia cada 2 minutos).
+            {% else %}Tarjeta y clave de 4 dígitos que genera el administrador (un solo uso, {{ vigencia_clave_min }} minutos).{% endif %}</span>
+          </span>
+        </label>
+        {% endfor %}
+        {{ error_campo(errores, 'modo_auth') }}
+      </fieldset>
+      <div class="campo">
+        <label for="id_area_lector">Sala que protege el lector físico</label>
+        {% set sala_actual = (v.get('id_area_lector') | string) if datos else (cfg.id_area_lector | string) %}
+        <select class="selector" id="id_area_lector" name="id_area_lector"{{ invalido(errores, 'id_area_lector') }}>
+          <option value="">Sin asignar (el lector rechaza todas las tarjetas)</option>
+          {% for s in salas %}<option value="{{ s.id_area }}"{{ ' selected' if sala_actual == s.id_area | string }}>{{ s.nombre_area }}</option>{% endfor %}
+        </select>
+        {{ error_campo(errores, 'id_area_lector') }}
+      </div>
+      <div class="formulario__fila formulario__fila--2">
+        <div class="campo">
+          <label for="umbral_alerta">Umbral de alerta (°C)</label>
+          <input class="entrada" id="umbral_alerta" name="umbral_alerta" inputmode="decimal" maxlength="5"
+                 value="{{ valor('umbral_alerta') }}"{{ invalido(errores, 'umbral_alerta') }}>
+          {{ error_campo(errores, 'umbral_alerta') }}
+        </div>
+        <div class="campo">
+          <label for="intervalo_guardado_seg">Guardar una lectura cada (s)</label>
+          <input class="entrada" id="intervalo_guardado_seg" name="intervalo_guardado_seg" inputmode="numeric" maxlength="4"
+                 value="{{ valor('intervalo_guardado_seg') }}" data-filtro="digitos"{{ invalido(errores, 'intervalo_guardado_seg') }}>
+          {{ error_campo(errores, 'intervalo_guardado_seg') }}
+        </div>
+      </div>
+      <span class="campo__ayuda">Además del intervalo, se guarda una lectura inmediata cada vez que la temperatura cruza el umbral.</span>
+      <div class="acciones">
+        <button class="boton" type="submit">Guardar configuración</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel__cabecera"><h2>Estado de los servicios</h2></div>
+    <div class="panel__cuerpo formulario">
+      <p><strong>Arduino:</strong>
+        {% if serial_puerto %}puerto <span class="mono">{{ serial_puerto }}</span>{% else %}desactivado (defina SERIAL_PUERTO en el .env){% endif %}</p>
+      <p><strong>Wi-Fi (FreeRADIUS):</strong>
+        {{ 'sincronización activa: cada usuario usa su cédula y su contraseña' if radius_activo else 'sincronización desactivada (RADIUS_SINCRONIZAR=1 en el .env)' }}</p>
+      <p class="panel__nota">Todos los cambios de esta pantalla quedan registrados en la auditoría con su autor.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

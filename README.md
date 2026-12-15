@@ -1,158 +1,334 @@
-# TecnoTech Ecuador — Control de acceso a salas del Data Center
+# TecnoTech Ecuador — Smart Data Center
 
-Sistema web de control de acceso por áreas con doble validación: **código de tarjeta + código de 4 dígitos** generado por el administrador.
+Sistema de control de acceso a las salas del data center y monitoreo ambiental, con un **Arduino UNO** como lector físico (tarjeta RFID + teclado) y nodo de temperatura (DHT22 + ventilador PWM).
 
 - **Backend:** Python 3.11+ con Flask 3, arquitectura MVC (rutas → controladores → modelos → vistas).
-- **Base de datos:** MySQL 8 (consultas parametrizadas, usuario de aplicación con permisos mínimos).
-- **Frontend:** HTML, CSS y JavaScript sin frameworks, con plantillas Jinja.
-- **Contenedor:** `Dockerfile` para Google Cloud Run.
+- **Base de datos:** MariaDB 10.11 o MySQL 8 con **SQLAlchemy 2** (ORM) y el controlador **PyMySQL**. Usuario de aplicación con permisos mínimos por tabla.
+- **Autenticación:** contraseñas con **bcrypt**; segundo factor con un **autenticador propio** (TOTP RFC 6238 de 4 dígitos que cambia cada 2 minutos), sin depender de Google.
+- **Hardware:** Arduino UNO por USB (puerto serie, 115200 baudios). Firmware en `arduino/`.
+- **Wi-Fi:** sincroniza las credenciales con FreeRADIUS (`radius.radcheck`), para que cada persona entre al Wi-Fi con su cédula y su contraseña.
+- **Frontend:** HTML, CSS y JavaScript sin frameworks, con plantillas Jinja y CSP estricta.
+- **Servidor:** nginx + gunicorn + systemd en Rocky Linux 10, protegido con Fail2Ban (archivos en `despliegue/`).
 
-## Ejecutar en local (Windows)
+---
 
-1. **Base de datos.** En MySQL Workbench, con el usuario `root`, abra `database/tecnotech.sql` y ejecútelo completo (⚡).
-   - Crea la base `tecnotech` con sus 6 tablas, los datos iniciales y el usuario `usertech`.
-   - Si la base ya existe, **la borra y la vuelve a crear**: se pierden los datos cargados.
-   - La contraseña de `usertech` está en la sección 5 del script.
-2. **Archivo `.env`.** Copie `.env.example` como `.env` en la raíz del proyecto y complete:
-   - `DB_PASS`: la misma contraseña de `usertech` del paso 1.
-   - `SECRET_KEY`: mínimo 32 caracteres aleatorios. Para generarla:
-     ```powershell
-     python -c "import secrets; print(secrets.token_hex(32))"
-     ```
-3. **Entorno e instalación:**
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
-4. **Iniciar:**
-   ```powershell
-   cd my-app
-   python run.py
-   ```
-   Abra http://127.0.0.1:5000
+## 1. Ejecutar en Windows (desarrollo)
 
-## Usuarios iniciales
+### 1.1 Base de datos
+
+En **MySQL Workbench** o **HeidiSQL**, con el usuario `root`:
+
+1. Abra `database/tecnotech.sql`.
+2. En la **sección 6**, cambie `Cambiar_Esta_Clave_2026*` por la contraseña que usará `usertech`.
+3. Ejecute **todo** el script (⚡).
+
+El script sirve **igual para MariaDB y para MySQL 8** (se probó en MariaDB 10.11 y MySQL 8.0; la sintaxis usada es común a ambos), por eso hay un solo script local. Crea:
+
+- la base `tecnotech` (9 tablas, datos iniciales);
+- la base `radius` (tablas oficiales de FreeRADIUS con los usuarios iniciales);
+- el usuario `usertech@localhost` con permisos mínimos.
+
+> ⚠️ Si las bases ya existen **las borra y las vuelve a crear**: se pierden los datos.
+
+### 1.2 Archivo `.env`
+
+Copie `.env.example` como `.env` (en la raíz del proyecto, junto a este README) y complete al menos:
+
+| Variable | Valor |
+|---|---|
+| `SECRET_KEY` | `py -c "import secrets; print(secrets.token_hex(32))"` |
+| `DB_PASS` | la contraseña de `usertech` del paso 1.1 |
+| `CLAVE_CIFRADO` | `py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` (después de instalar las dependencias) |
+| `SERIAL_PUERTO` | `COM3` (el que tenga el Arduino) o vacío si aún no lo conecta |
+
+El `.env` **nunca** se sube a Git. Use valores distintos en Windows, en la máquina virtual y en la nube.
+
+### 1.3 Entorno e instalación
+
+```powershell
+py -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 1.4 Iniciar
+
+```powershell
+cd my-app
+python run.py
+```
+
+Abra http://127.0.0.1:5000
+
+> Si actualiza desde la versión anterior: ejecute de nuevo `database/tecnotech.sql`, agregue al `.env` las variables nuevas de `.env.example` y vuelva a correr `pip install -r requirements.txt` (cambió `mysql-connector-python` por SQLAlchemy + PyMySQL).
+
+---
+
+## 2. Usuarios iniciales
+
+Las cédulas son **válidas** (dígito verificador módulo 10), porque el sistema ahora las valida.
 
 | Rol | Nombre | Cédula | Contraseña | Tarjeta | Salas |
 |---|---|---|---|---|---|
-| Administrador | Samuel Vallejo | 0000000001 | Admin2026* | A1B2C3D4 | Todas |
-| Usuario | Christian Criollo | 0000000002 | Usuario2026* | A3F2C19B | Monitoreo, Baterías |
-| Usuario | Cristian Marín | 0000000003 | Usuario2026* | 04A1B2C3D4E5F6 | Servidores, Infraestructura |
-| Usuario | Félix Ayavaca | 0000000004 | Usuario2026* | 5D7E9F1A | Baterías |
-| Usuario | Edisson Bravo | 0000000005 | Usuario2026* | 7C3E9A12B4D6F8 | Infraestructura |
+| Administrador | Samuel Vallejo | 0102030400 | Admin2026* | A1B2C3D4 | Todas |
+| Usuario | Christian Criollo | 0103040507 | Usuario2026* | A3F2C19B | Monitoreo, Servidores, Baterías |
+| Usuario | Cristian Marín | 0104050604 | Usuario2026* | 04A1B2C3D4E5F6 | Servidores, Infraestructura |
+| Usuario | Félix Ayavaca | 0105060701 | Usuario2026* | 5D7E9F1A | Baterías |
+| Usuario | Edisson Bravo | 0106070808 | Usuario2026* | 7C3E9A12B4D6F8 | Infraestructura |
 
-Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene acceso".
+Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene acceso". Las tarjetas son de ejemplo: registre las suyas con **Usuarios → Editar → Leer con el lector**.
 
-## Funcionalidades
+---
+
+## 3. Modos de autenticación
+
+Se eligen en **Configuración** (sin reiniciar). Aplican al lector físico y a la pantalla web **Ingresar a sala**.
+
+| Modo | Qué pide | Uso |
+|---|---|---|
+| `1FA` | Solo la tarjeta | Demostración del caso inseguro |
+| `2FA_TOTP` (por defecto) | Tarjeta + código del **autenticador** del usuario | Modo principal del proyecto |
+| `2FA_ADMIN` | Tarjeta + clave de 4 dígitos que genera el administrador | Lógica original del sistema |
+
+### Autenticador propio (2FA_TOTP)
+
+1. El administrador abre **Usuarios → Autenticador** del usuario: se genera una llave nueva y se muestra un **código QR** (una sola vez).
+2. El usuario lo escanea con la cámara del teléfono: se abre `/autenticador` en el navegador, la llave se guarda **solo en ese teléfono** y desde ahí calcula el código sin internet (se puede "Agregar a pantalla de inicio" para usarlo como app).
+3. En el lector: acerca la tarjeta (LED azul), escribe los 4 dígitos y pulsa `#` (`*` borra).
+
+Reglas: código de 4 dígitos, cambia cada 120 s, se acepta también el anterior (tolerancia de reloj), **un código no se puede usar dos veces**, y 3 códigos incorrectos bloquean la tarjeta 5 minutos. La llave se guarda cifrada con `CLAVE_CIFRADO` (Fernet) y nunca aparece en logs ni en la auditoría.
+
+Para que el QR funcione desde el teléfono, el teléfono debe llegar al servidor: defina `URL_PUBLICA` (por ejemplo `http://192.168.56.10` o la IP de su PC en la red Wi-Fi) e inicie con `HOST=0.0.0.0`.
+
+### Inicio de sesión del administrador
+
+Si el administrador tiene autenticador registrado, después de la contraseña se le pide el código (`/login/verificacion`). Los usuarios normales entran solo con contraseña.
+
+---
+
+## 4. Funcionalidades
 
 **Administrador**
-- **Salas:** crear, editar y eliminar. La foto es obligatoria (PNG o JPG, máximo 2 MB) y se guarda como `static/img/areas/<id>.png` o `.jpg`.
-- **Usuarios:** crear, editar y eliminar, con cédula, nombre, correo, código de tarjeta, rol y contraseña. Búsqueda por cédula (10 dígitos, exacta) o por nombre (mínimo 3 letras, en cualquier orden).
-- **Accesos:** asigna a cada usuario una o varias salas, con fecha desde y fecha hasta. Asignar una sala que el usuario ya tenía actualiza sus fechas.
-- **Generar clave:** busca al usuario (con lista desplegable mientras escribe) y genera su código de 4 dígitos. También muestra las solicitudes pendientes y las últimas claves con su estado (Vigente / Expirada).
-- **Auditoría:** últimos 200 eventos, con filtro por tipo de evento y por cédula, nombre o tarjeta.
-- **Notificaciones:** solicitudes de clave nueva de los usuarios.
+- **Monitoreo:** temperatura, humedad y velocidad del ventilador en vivo, gráfico de las últimas lecturas, estado del lector (con los dígitos que se escriben, opcional para la demostración) y últimos eventos del lector.
+- **Salas:** crear, editar y eliminar (foto obligatoria, PNG o JPG, máximo 2 MB).
+- **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** reemplaza a eliminar: el usuario ya no entra ni al sistema ni al Wi-Fi, pero su historial se conserva.
+- **Accesos:** salas por usuario con fecha desde / hasta.
+- **Generar clave:** solo se usa en el modo `2FA_ADMIN`.
+- **Auditoría:** últimos 200 eventos con filtro por tipo, origen (web, lector, sistema) y texto; muestra quién hizo cada cambio. Incluye los intentos de Wi-Fi registrados por FreeRADIUS.
+- **Configuración:** modo de autenticación, sala que protege el lector, umbral de alerta de temperatura y cada cuánto se guarda una lectura.
 
 **Usuario**
-- Ve todas las salas con su foto y el botón **Ingresar**.
-- Si no tiene permiso para la sala, aparece **"No tiene acceso"** sin pedirle ningún dato.
-- Con permiso, ingresa en un solo campo primero su **código de tarjeta** y luego el **código de 4 dígitos**.
-- Acceso correcto: la luz se enciende **1 minuto** y luego se apaga.
-- **Notificaciones:** su código vigente y el tiempo restante, y el historial de sus ingresos.
-- **Pedir nueva clave:** botón en la barra superior. Solo se habilita si el código expiró, ya se usó, se bloqueó o nunca tuvo uno, y no hay otra solicitud pendiente.
+- Ve las salas con su foto y el botón **Ingresar** (tarjeta y, según el modo, código).
+- **Notificaciones:** historial de sus ingresos; en `2FA_ADMIN`, además su clave vigente y el botón **Pedir nueva clave**.
 
-## Validación del ingreso (en este orden)
+---
 
-1. El código de tarjeta tiene 8 o 14 caracteres hexadecimales y pertenece al usuario.
-2. El usuario tiene permiso para esa sala y la fecha actual está entre su fecha desde y su fecha hasta.
-3. El código tiene 4 dígitos.
-4. Se compara solo con el **código más reciente** del usuario.
-5. El código no ha expirado (1 minuto) ni se ha usado (un solo uso).
-6. Hay menos de 3 intentos fallidos con ese código; al tercero se bloquea y hay que pedir otro.
+## 5. Arduino
 
-El código vale para cualquier sala a la que el usuario tenga acceso. Cada intento queda registrado en Auditoría.
+### 5.1 Conexiones (Arduino UNO, 18 pines)
 
-## Parámetros
+| Pin | Conexión |
+|---|---|
+| D2 | DHT22 DATA (10 kΩ a 5 V si el módulo no la trae) |
+| D3 | Compuerta del MOSFET IRLZ44N del ventilador (PWM) |
+| D4 | Señal del servo SG90 |
+| D5, D6, D7, D8 | Filas F1–F4 del teclado matricial |
+| A0, A1, A2 | Columnas C1–C3 del teclado (la columna C4 —A, B, C, D— no se conecta) |
+| D9 / D10 | RC522 RST / SDA (SS) |
+| D11 / D12 / D13 | RC522 MOSI / MISO / SCK |
+| A3 / A4 / A5 | LED RGB rojo / verde / azul (220 Ω cada uno) |
 
-Se cambian en `my-app/config.py`:
+- El **RC522 va a 3,3 V**, no a 5 V.
+- El ventilador de 12 V se alimenta con su adaptador de 12 V; **GND común** entre Arduino, adaptador y MOSFET. Diodo 1N4007 en antiparalelo con el ventilador.
+- El LED se configura como cátodo común; si es ánodo común cambie `LED_ANODO_COMUN = true` en el firmware.
 
-| Parámetro | Valor | Significado |
-|---|---|---|
-| `LONGITUDES_TARJETA` | `(8, 14)` | Longitudes aceptadas del código de tarjeta |
-| `LONGITUD_CLAVE` | `4` | Dígitos del código de acceso |
-| `VIGENCIA_CLAVE_MIN` | `1` | Minutos de validez del código |
-| `INTENTOS_CLAVE` | `3` | Intentos fallidos permitidos por código |
-| `SEGUNDOS_FOCO` | `60` | Segundos que la luz queda encendida |
-| `INTENTOS_LOGIN` / `BLOQUEO_LOGIN_MIN` | `5` / `15` | Intentos fallidos de inicio de sesión antes de bloquear la cuenta y minutos de bloqueo |
-| `SESION_MIN` | `30` | Minutos de inactividad antes de cerrar la sesión |
-| `ESPERA_SOLICITUD_MIN` | `10` | Minutos que una solicitud de clave sin atender impide enviar otra |
-| `FOTO_MAX_BYTES` | 2 MB | Tamaño máximo de la foto de una sala |
+### 5.2 Cargar el firmware
 
-## Base de datos
+1. Arduino IDE → **Herramientas → Administrar bibliotecas** e instale: **MFRC522**, **Keypad** (Mark Stanley), **DHT sensor library** (Adafruit, acepte instalar *Adafruit Unified Sensor*). `Servo` ya viene incluida.
+2. Abra `arduino/tecnotech_nodos/tecnotech_nodos.ino`.
+3. Placa **Arduino Uno**, puerto **COMx** (los clones usan el chip CH340; si Windows no lo reconoce instale su controlador).
+4. **Subir**. En el Monitor Serie (115200) debe aparecer `READY` y cada 2,5 s una línea `ENV:...`.
+5. **Cierre el Monitor Serie** antes de iniciar la aplicación: el puerto solo lo puede abrir un programa.
+
+### 5.3 Conectar con la aplicación
+
+En el `.env`:
+
+```
+SERIAL_PUERTO=COM3            # Windows (Administrador de dispositivos > Puertos COM y LPT)
+SERIAL_PUERTO=/dev/ttyUSB0    # Linux, clon CH340 (/dev/ttyACM0 en un Arduino original)
+```
+
+La aplicación abre el puerto al iniciar, se reconecta sola cada 5 s si se desconecta el cable, y registra `ARDUINO_CONECTADO` / `ARDUINO_DESCONECTADO` en la auditoría.
+
+**En la máquina virtual (VMware):** con la VM encendida, menú **VM → Removable Devices → (USB-SERIAL CH340) → Connect**. En Rocky el usuario del servicio debe estar en el grupo `dialout` (ya incluido en `despliegue/tecnotech.service`).
+
+### 5.4 Protocolo serie (una línea por mensaje)
+
+| Arduino → aplicación | | Aplicación → Arduino | |
+|---|---|---|---|
+| `READY` | arrancó | `IDLE` | reposo: LED rojo fijo |
+| `ENV:T=27.4;H=61.2;PWM=180` | cada 2,5 s | `WAIT` | esperando código: LED azul fijo |
+| `UID:A1B2C3D4` | tarjeta leída | `OPEN` | LED verde + servo abierto 3 s |
+| `KEY:5` / `KEY:*` / `KEY:#` | tecla | `DENY` | LED rojo intermitente 1 s |
+| `ERR:<texto>` | falla de sensor | `LOCK` | LED rojo intermitente rápido 3 s |
+| | | `CAPT` | 2 destellos azules (tarjeta capturada) |
+
+**Toda la decisión de seguridad la toma el servidor**; el Arduino nunca abre la puerta por su cuenta.
+
+Ventilador: se enciende a 24 °C (se apaga bajo 23 °C, histéresis de 1 °C), 35 % a 24 °C, sube lineal hasta 100 % a 32 °C, con un pulso de arranque de 300 ms. Si el DHT22 falla 3 veces seguidas envía `ERR` y pone el ventilador al 100 % (modo seguro). La temperatura es el promedio de las últimas 4 lecturas.
+
+### 5.5 Probar sin Arduino (simulador)
+
+```powershell
+python herramientas\simulador_arduino.py
+```
+
+En el `.env`: `SERIAL_PUERTO=socket://127.0.0.1:7777` y en otra terminal `cd my-app` + `python run.py`. En la consola del simulador:
+
+```
+t A3F2C19B     pasa la tarjeta de Christian
+k 1234#        escribe 1234 y envía
+temp 33.5      fija la temperatura (prueba la alerta)
+```
+
+El simulador muestra qué haría el LED/servo con cada orden recibida.
+
+---
+
+## 6. Base de datos
 
 | Tabla | Contenido |
 |---|---|
 | `rol` | admin, usuario |
 | `area` | Salas del data center |
-| `usuarios` | Datos personales, código de tarjeta (único), contraseña (hash scrypt) y rol |
-| `acceso_area` | Usuario / sala / fecha desde / fecha hasta (un usuario no puede tener la misma sala dos veces) |
-| `claves` | Usuario / código / fecha inicio / fecha fin (inicio + 1 minuto) |
-| `auditoria` | Ingresos, intentos, claves generadas y solicitudes |
+| `usuarios` | Datos personales, cédula (única), tarjeta (única, opcional), contraseña bcrypt, rol, `activo`, llave del autenticador (cifrada) y último código usado |
+| `acceso_area` | Usuario / sala / fecha desde / fecha hasta |
+| `claves` | Claves del modo 2FA_ADMIN; `usada_en` marca el único uso |
+| `tipo_evento` | Catálogo de los 34 eventos de auditoría con su categoría |
+| `auditoria` | Evento, usuario afectado, **actor** (quién lo hizo), sala, tarjeta, origen (WEB/RFID/SISTEMA), IP, detalle y fecha |
+| `configuracion` | Una sola fila: modo, sala del lector, umbral, intervalo |
+| `lecturas_ambientales` | Temperatura, humedad, PWM y alerta por sala |
 
-El estado Vigente / Expirada del código se calcula en la consulta:
-```sql
-SELECT c.id_clave, u.nombre_usuario, c.clave, c.fecha_inicio, c.fecha_fin,
-       IF(NOW() <= c.fecha_fin, 'Vigente', 'Expirada') AS estado
-FROM claves c JOIN usuarios u ON u.id_usuario = c.id_usuario
-ORDER BY c.id_clave DESC;
+Normalización: los estados (clave vigente/expirada/usada, bloqueo por intentos, alerta de temperatura) **se calculan** con consultas en vez de guardarse dos veces; los tipos de evento están en su propio catálogo con clave foránea; las bajas son lógicas (`activo = 0`) para no perder el historial. Las altas, cambios y bajas de usuarios, salas, accesos y configuración se auditan **automáticamente** mediante eventos del ORM (`models/auditoria_automatica.py`), sin guardar contraseñas ni llaves.
+
+Permisos de `usertech`: `auditoria` y `lecturas_ambientales` solo admiten `SELECT, INSERT` (nadie puede borrar el historial desde la aplicación); `rol` y `tipo_evento` solo lectura; no puede crear ni borrar tablas.
+
+### Nube (Google Cloud SQL)
+
+`database/tecnotech_cloud.sql` es el mismo esquema, con `usertech@'%'` porque Cloud Run se conecta desde fuera del servidor. Cambie su contraseña (sección 6) por una distinta de la local. En la nube use `RADIUS_SINCRONIZAR=0` y deje `SERIAL_PUERTO` vacío.
+
+---
+
+## 7. Servidor Rocky Linux 10 (VM1 · 192.168.56.10)
+
+```bash
+sudo dnf install -y python3 python3-pip mariadb-server nginx fail2ban git
+sudo systemctl enable --now mariadb
+sudo useradd --system --home /opt/tecnotech --shell /sbin/nologin tecnotech
+sudo git clone <URL del repositorio> /opt/tecnotech
+cd /opt/tecnotech
+sudo python3 -m venv venv && sudo venv/bin/pip install -r requirements.txt
+sudo mariadb < database/tecnotech.sql               # antes cambie la contraseña de usertech
+sudo cp .env.example .env && sudo nano .env          # SECRET_KEY y CLAVE_CIFRADO NUEVOS
+sudo mkdir -p /var/log/tecnotech
+sudo chown -R tecnotech:tecnotech /opt/tecnotech /var/log/tecnotech
+sudo chmod 600 /opt/tecnotech/.env
 ```
 
-## Seguridad
-
-- La aplicación se conecta con `usertech`, que solo tiene `SELECT, INSERT, UPDATE, DELETE` sobre `tecnotech` (no puede crear ni borrar tablas).
-- Contraseñas guardadas con hash scrypt; política de 8 a 64 caracteres con mayúscula, minúscula, número y símbolo, sin espacios.
-- Consultas SQL parametrizadas, token CSRF en todos los formularios y peticiones que modifican datos, y cabeceras de seguridad (CSP, X-Frame-Options, nosniff).
-- Permisos verificados en el servidor por rol; un usuario no puede abrir pantallas del administrador.
-- Credenciales solo en `.env`, que no se sube a Git (`.gitignore`).
-
-## Estructura
+Valores del `.env` en el servidor:
 
 ```
-ProyectoData_Center/
+ENTORNO=local
+DETRAS_DE_PROXY=1
+URL_PUBLICA=http://192.168.56.10
+SERIAL_PUERTO=/dev/ttyUSB0
+LOG_DIR=/var/log/tecnotech
+RADIUS_SINCRONIZAR=1
+```
+
+Servicios (archivos en `despliegue/`):
+
+```bash
+sudo cp despliegue/tecnotech.service /etc/systemd/system/
+sudo cp despliegue/nginx-tecnotech.conf /etc/nginx/conf.d/tecnotech.conf
+sudo cp despliegue/fail2ban/tecnotech.conf  /etc/fail2ban/filter.d/
+sudo cp despliegue/fail2ban/tecnotech.local /etc/fail2ban/jail.d/
+sudo setsebool -P httpd_can_network_connect 1        # SELinux: nginx -> gunicorn
+sudo systemctl daemon-reload
+sudo systemctl enable --now tecnotech nginx fail2ban
+sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload
+```
+
+- **gunicorn con `--workers 1 --threads 4`**: un solo proceso, porque el puerto del Arduino solo lo puede abrir uno; los hilos atienden la web en paralelo.
+- **ProxyFix** (`DETRAS_DE_PROXY=1`) hace que la aplicación vea la IP real del cliente que le pasa nginx; sin eso Fail2Ban bloquearía 127.0.0.1.
+- **Fail2Ban** lee `app.log`. Líneas que cuentan como fallo:
+  ```
+  ... WARNING tecnotech.seguridad: LOGIN_FAIL ip=192.168.56.1 cedula='0102030400'
+  ... WARNING tecnotech.seguridad: LOGIN_2FA_FAIL ip=192.168.56.1 cedula='0102030400'
+  ... WARNING tecnotech.seguridad: ACCESO_FAIL ip=192.168.56.1 motivo=INCORRECTA
+  ```
+  5 fallos en 10 minutos bloquean la IP 30 minutos. Probar el filtro:
+  `sudo fail2ban-regex /var/log/tecnotech/app.log /etc/fail2ban/filter.d/tecnotech.conf`
+  Ver bloqueos: `sudo fail2ban-client status tecnotech`.
+- Ver el servicio: `sudo systemctl status tecnotech` y `sudo journalctl -u tecnotech -f`.
+- Comprobación rápida: `curl http://127.0.0.1:8000/salud`.
+
+---
+
+## 8. Seguridad
+
+- Contraseñas con **bcrypt** (costo 12). Los usuarios con hash antiguo (scrypt) se migran solos a bcrypt al iniciar sesión, y queda en la auditoría.
+- Política de contraseñas: 8 a 64 caracteres (máx. 72 bytes, límite de bcrypt) con mayúscula, minúscula, número y símbolo.
+- Cédula ecuatoriana validada con el dígito verificador (módulo 10).
+- Bloqueo de cuenta tras 5 inicios de sesión fallidos (15 min), bloqueo de tarjeta tras 3 códigos fallidos (5 min), códigos de un solo uso.
+- SQLAlchemy con parámetros enlazados (sin SQL armado con texto del usuario); el log de SQLAlchemy está apagado y oculta los parámetros.
+- Token CSRF en todos los formularios y peticiones; cabeceras CSP, X-Frame-Options y nosniff; permisos por rol en el servidor.
+- Los logs nunca contienen contraseñas, códigos ni llaves; la IP se escribe antes que cualquier dato del usuario para que nadie pueda falsificar una línea de Fail2Ban.
+- Credenciales solo en `.env` (fuera de Git).
+
+---
+
+## 9. Estructura
+
+```
+ProyElec/
+├── arduino/tecnotech_nodos/        Firmware del Arduino UNO
 ├── database/
-│   ├── tecnotech.sql             Base de datos local (usuario usertech@localhost)
-│   └── tecnotech_cloud.sql       Base de datos para Google Cloud SQL (usuario usertech@%)
+│   ├── tecnotech.sql               Base local (MariaDB y MySQL)
+│   └── tecnotech_cloud.sql         Base para Google Cloud SQL (usertech@%)
+├── despliegue/                     systemd, nginx y Fail2Ban para Rocky Linux
+├── herramientas/
+│   └── simulador_arduino.py        Arduino simulado para pruebas
 ├── my-app/
-│   ├── run.py                    Punto de entrada
-│   ├── app.py                    Creación de la aplicación Flask
-│   ├── config.py                 Parámetros del sistema
-│   ├── conexion/                 Conexión a MySQL
-│   ├── models/                   Consultas SQL por tabla
-│   ├── controllers/              Lógica del sistema
-│   ├── routers/                  Rutas (auth, admin, usuario, api, errores)
-│   ├── seguridad/                Validaciones, roles, CSRF y cabeceras
-│   ├── templates/                Vistas HTML (admin, usuario, errores)
-│   └── static/                   CSS, JavaScript e imágenes
-├── .env.example                  Plantilla de variables de entorno
-├── Dockerfile                    Imagen para Cloud Run
-└── requirements.txt              Dependencias de Python
+│   ├── run.py                      Punto de entrada
+│   ├── app.py                      Creación de la aplicación Flask
+│   ├── config.py                   Parámetros y variables de entorno
+│   ├── conexion/conexionBD.py      Motor y sesiones de SQLAlchemy
+│   ├── models/                     Entidades ORM y consultas por tabla
+│   ├── controllers/                Lógica (acceso, lector, usuarios, configuración...)
+│   ├── hardware/arduino.py         Comunicación serie con el Arduino
+│   ├── servicios/radius.py         Sincronización con FreeRADIUS
+│   ├── routers/                    Rutas (auth, admin, usuario, api, errores)
+│   ├── seguridad/                  Contraseñas, TOTP, cifrado, validaciones, logs, CSRF
+│   ├── templates/                  Vistas HTML
+│   └── static/                     CSS, JavaScript e imágenes
+├── .env.example                    Plantilla de variables de entorno
+├── Dockerfile                      Imagen para Cloud Run
+└── requirements.txt                Dependencias de Python
 ```
 
-## Despliegue en la nube
+## 10. Parámetros (`my-app/config.py`)
 
-### 1. Base de datos en Google Cloud SQL
-
-1. Cree una instancia de **Cloud SQL para MySQL 8** y defina la contraseña de `root`.
-2. En **Conexiones → Redes autorizadas**, agregue la IP pública de su computadora para poder usar MySQL Workbench.
-3. En `database/tecnotech_cloud.sql`, sección 5, cambie `Cambiar_Clave_Nube_2026*` por una contraseña segura y distinta de la local. No suba a Git el archivo con la contraseña real.
-4. En MySQL Workbench, conéctese a la **IP pública** de la instancia con `root` y ejecute `tecnotech_cloud.sql` completo (⚡).
-   - Crea la base `tecnotech` con los mismos datos iniciales que la versión local.
-   - Crea `usertech@'%'` con permisos `SELECT, INSERT, UPDATE, DELETE` sobre `tecnotech`. El host `%` permite que la aplicación se conecte desde fuera del servidor.
-5. Para probar el sistema contra la base de la nube desde su computadora, cambie en `.env`:
-   - `DB_HOST`: IP pública de la instancia.
-   - `DB_PASS`: contraseña de `usertech` del paso 3.
-
-### 2. Docker, Docker Hub, Artifact Registry y Cloud Run
-
-Pendiente.
+| Parámetro | Valor | Significado |
+|---|---|---|
+| `LONGITUDES_TARJETA` | `(8, 14)` | Largos aceptados del UID (4 o 7 bytes) |
+| `LONGITUD_CLAVE` / `VIGENCIA_CLAVE_MIN` / `INTENTOS_CLAVE` | `4` / `2` / `3` | Clave del administrador (modo 2FA_ADMIN) |
+| `TOTP_DIGITOS` / `TOTP_INTERVALO` | `4` / `120` | Código del autenticador |
+| `INTENTOS_TOTP` / `BLOQUEO_TOTP_MIN` | `3` / `5` | Bloqueo de la tarjeta por códigos erróneos |
+| `VENTANA_CODIGO_SEG` | `30` | Segundos para escribir el código tras pasar la tarjeta en el lector |
+| `LECTOR_CREAR_SEG` | `30` | Segundos que el lector espera una tarjeta para registrarla |
+| `INTENTOS_LOGIN` / `BLOQUEO_LOGIN_MIN` | `5` / `15` | Bloqueo de cuenta |
+| `SESION_MIN` | `30` | Cierre de sesión por inactividad |
+| `COSTO_BCRYPT` | `12` | Costo de bcrypt |
+| `SEGUNDOS_FOCO` | `60` | Segundos que la luz queda encendida en la pantalla web |

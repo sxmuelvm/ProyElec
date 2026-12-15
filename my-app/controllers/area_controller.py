@@ -1,7 +1,7 @@
 """Controlador: CRUD de salas y su foto."""
 from pathlib import Path
 
-import mysql.connector
+from sqlalchemy.exc import IntegrityError
 
 from models import area_model
 from seguridad import validaciones
@@ -84,7 +84,7 @@ def eliminar(id_area):
     try:
         if area_model.eliminar(id_area) == 0:
             return "La sala no existe."
-    except mysql.connector.IntegrityError:
+    except IntegrityError:
         return "No se puede eliminar: la sala tiene registros asociados."
     ruta = _ruta_foto(id_area)
     if ruta is not None:

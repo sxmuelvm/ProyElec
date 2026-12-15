@@ -1,17 +1,15 @@
-"""Rutas: panel del administrador (salas, usuarios, accesos, claves y auditoría)."""
+"""Rutas: panel del administrador (salas, usuarios, accesos, claves, monitoreo,
+configuración y auditoría)."""
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import config
 from controllers import (acceso_controller, area_controller, clave_controller,
-                         usuario_controller)
-from models import auditoria_model, clave_model
+                         configuracion_controller, usuario_controller)
+from models import auditoria_model, clave_model, lectura_model
 from seguridad.decoradores import rol_requerido
+from servicios import radius
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
-
-EVENTOS = ["LOGIN_OK", "LOGIN_FALLIDO", "LOGOUT", "CLAVE_GENERADA", "SOLICITUD_CLAVE",
-           "ACCESO_CONCEDIDO", "SIN_ACCESO", "TARJETA_INVALIDA", "CLAVE_INCORRECTA",
-           "CLAVE_EXPIRADA", "CLAVE_BLOQUEADA"]
 
 
 # ---------------- Salas ----------------
@@ -85,9 +83,21 @@ def guardar_usuario():
 @bp.post("/usuarios/<int:id_usuario>/eliminar")
 @rol_requerido("admin")
 def eliminar_usuario(id_usuario):
+    """Desactiva al usuario (baja lógica): conserva su historial en la auditoría."""
     error = usuario_controller.eliminar(id_usuario, session["id_usuario"])
-    flash(error or "Usuario eliminado.", "error" if error else "exito")
+    flash(error or "Usuario desactivado. Su historial se conserva en la auditoría.", "error" if error else "exito")
     return redirect(url_for("admin.usuarios"))
+
+
+@bp.post("/usuarios/<int:id_usuario>/autenticador")
+@rol_requerido("admin")
+def autenticador_usuario(id_usuario):
+    """Genera la semilla del autenticador y muestra el QR UNA sola vez."""
+    datos = usuario_controller.registrar_autenticador(id_usuario, request.host_url)
+    if datos is None:
+        abort(404)
+    respuesta = render_template("admin/autenticador.html", **datos)
+    return respuesta, 200, {"Cache-Control": "no-store"}
 
 
 # ---------------- Accesos ----------------
@@ -148,12 +158,42 @@ def crear_clave(id_usuario):
     return redirect(url_for("admin.generar_clave", id=id_usuario))
 
 
+# ---------------- Monitoreo en vivo ----------------
+@bp.get("/monitoreo")
+@rol_requerido("admin")
+def monitoreo():
+    return render_template("admin/monitoreo.html", resumen=lectura_model.resumen_24h(),
+                           lecturas=lectura_model.recientes(20)[::-1],
+                           eventos_lector=auditoria_model.listar(origen="RFID", limite=10),
+                           configuracion=configuracion_controller.obtener())
+
+
+# ---------------- Configuración ----------------
+@bp.route("/configuracion", methods=["GET", "POST"])
+@rol_requerido("admin")
+def configuracion():
+    errores, datos = {}, None
+    if request.method == "POST":
+        errores, datos = configuracion_controller.guardar(request.form)
+        if not errores:
+            flash("Configuración guardada.", "exito")
+            return redirect(url_for("admin.configuracion"))
+    return render_template("admin/configuracion.html", cfg=configuracion_controller.obtener(),
+                           salas=area_controller.listar(), datos=datos, errores=errores,
+                           radius_activo=radius.activo(), serial_puerto=config.SERIAL_PUERTO), \
+        (422 if errores else 200)
+
+
 # ---------------- Auditoría ----------------
 @bp.get("/auditoria")
 @rol_requerido("admin")
 def auditoria():
+    tipos = auditoria_model.tipos_evento()
     evento = request.args.get("evento", "")
-    evento = evento if evento in EVENTOS else ""
+    evento = evento if evento in {t["codigo"] for t in tipos} else ""
+    origen = request.args.get("origen", "")
+    origen = origen if origen in ("WEB", "RFID", "SISTEMA") else ""
     q = (request.args.get("q") or "").strip()[:40]
-    return render_template("admin/auditoria.html", registros=auditoria_model.listar(evento, q),
-                           eventos=EVENTOS, evento=evento, q=q)
+    return render_template("admin/auditoria.html", registros=auditoria_model.listar(evento, q, origen=origen),
+                           tipos=tipos, evento=evento, origen=origen, q=q,
+                           wifi=radius.intentos_recientes(20))

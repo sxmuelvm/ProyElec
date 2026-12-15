@@ -1,0 +1,25 @@
+# /etc/systemd/system/tecnotech.service  (Rocky Linux 10, VM1 192.168.56.10)
+# Instalar:  sudo cp despliegue/tecnotech.service /etc/systemd/system/
+#            sudo systemctl daemon-reload && sudo systemctl enable --now tecnotech
+[Unit]
+Description=TecnoTech Smart Data Center (Flask + gunicorn)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=tecnotech
+Group=tecnotech
+# dialout: permiso para abrir /dev/ttyUSB0 (Arduino)
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/tecnotech
+# UN solo proceso (--workers 1): el puerto serie del Arduino solo lo puede abrir uno.
+# Los 4 hilos atienden las peticiones web en paralelo.
+ExecStart=/opt/tecnotech/venv/bin/gunicorn --chdir my-app --workers 1 --threads 4 \
+          --bind 127.0.0.1:8000 --timeout 60 run:app
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

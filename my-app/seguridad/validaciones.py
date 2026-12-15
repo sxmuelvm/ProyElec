@@ -18,6 +18,23 @@ def limpiar(valor, maximo=200):
 
 
 def cedula(valor):
+    """Cédula ecuatoriana válida: 10 dígitos, provincia 01-24 o 30, tercer dígito menor
+    que 6 y dígito verificador correcto (algoritmo módulo 10)."""
+    valor = (valor or "").strip()
+    if not _RE_CEDULA.match(valor):
+        return None
+    provincia = int(valor[:2])
+    if not (1 <= provincia <= 24 or provincia == 30) or int(valor[2]) >= 6:
+        return None
+    suma = 0
+    for digito, coeficiente in zip(valor[:9], (2, 1, 2, 1, 2, 1, 2, 1, 2)):
+        producto = int(digito) * coeficiente
+        suma += producto - 9 if producto > 9 else producto
+    return valor if (10 - suma % 10) % 10 == int(valor[9]) else None
+
+
+def formato_cedula(valor):
+    """Solo comprueba los 10 dígitos (para el inicio de sesión, sin revelar si es válida)."""
     valor = (valor or "").strip()
     return valor if _RE_CEDULA.match(valor) else None
 
@@ -31,6 +48,7 @@ def tarjeta(valor):
 
 
 def clave(valor):
+    """Código de 4 dígitos (clave del administrador o código del autenticador)."""
     valor = (valor or "").strip().upper()
     if len(valor) == config.LONGITUD_CLAVE and all(c in config.CARACTERES_CLAVE for c in valor):
         return valor
@@ -51,6 +69,8 @@ def error_password(valor, cedula_usuario=""):
     """Devuelve el motivo por el que la contraseña no cumple la política, o None si cumple."""
     if not 8 <= len(valor) <= 64:
         return "La contraseña debe tener entre 8 y 64 caracteres."
+    if len(valor.encode("utf-8")) > 72:
+        return "La contraseña es demasiado larga (use menos tildes o símbolos especiales)."
     if any(c.isspace() for c in valor):
         return "La contraseña no puede tener espacios."
     if not re.search(r"[A-Z]", valor):

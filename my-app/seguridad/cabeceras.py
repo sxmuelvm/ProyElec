@@ -8,7 +8,7 @@ from flask import abort, flash, jsonify, redirect, request, session, url_for
 import config
 
 _METODOS_CON_CAMBIOS = {"POST", "PUT", "PATCH", "DELETE"}
-_SIN_RENOVAR = {"api.notificaciones", "static"}                 # no cuentan como actividad
+_SIN_RENOVAR = {"api.notificaciones", "api.panel", "api.lector_captura", "static"}  # sondeos: no cuentan como actividad
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
        "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "

@@ -1,15 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}Auditoría{% endblock %}
 {% block contenido %}
-{% set nombres = {
-  'LOGIN_OK': 'Ingreso al sistema', 'LOGIN_FALLIDO': 'Contraseña incorrecta', 'LOGOUT': 'Cierre de sesión',
-  'CLAVE_GENERADA': 'Clave generada', 'SOLICITUD_CLAVE': 'Solicitud de clave', 'ACCESO_CONCEDIDO': 'Acceso concedido',
-  'SIN_ACCESO': 'Sin acceso', 'TARJETA_INVALIDA': 'Tarjeta inválida', 'CLAVE_INCORRECTA': 'Clave incorrecta',
-  'CLAVE_EXPIRADA': 'Clave expirada', 'CLAVE_BLOQUEADA': 'Clave bloqueada' } %}
 <div class="encabezado">
   <div>
     <h1>Auditoría</h1>
-    <p>Últimos 200 eventos del sistema.</p>
+    <p>Últimos 200 eventos: quién, qué, cuándo, desde dónde y sobre qué sala. No se registran contraseñas ni códigos.</p>
   </div>
 </div>
 
@@ -19,7 +14,18 @@
       <label class="sr" for="evento">Evento</label>
       <select class="selector" id="evento" name="evento">
         <option value="">Todos los eventos</option>
-        {% for e in eventos %}<option value="{{ e }}"{{ ' selected' if e == evento }}>{{ nombres[e] }}</option>{% endfor %}
+        {% for categoria, grupo in tipos | groupby('categoria') %}
+        <optgroup label="{{ {'SESION': 'Sesión', 'ACCESO': 'Acceso a salas', 'CLAVE': 'Claves', 'ADMIN': 'Administración', 'SISTEMA': 'Sistema'}[categoria] }}">
+          {% for t in grupo %}<option value="{{ t.codigo }}"{{ ' selected' if t.codigo == evento }}>{{ t.descripcion }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+      <label class="sr" for="origen">Origen</label>
+      <select class="selector" id="origen" name="origen">
+        <option value="">Todo origen</option>
+        {% for o, texto in [('WEB', 'Web'), ('RFID', 'Lector'), ('SISTEMA', 'Sistema')] %}
+        <option value="{{ o }}"{{ ' selected' if o == origen }}>{{ texto }}</option>
+        {% endfor %}
       </select>
       <label class="sr" for="q">Cédula, nombre o tarjeta</label>
       <input class="entrada" id="q" name="q" value="{{ q }}" maxlength="40" placeholder="Cédula, nombre o tarjeta">
@@ -28,22 +34,43 @@
   </div>
   <div class="tabla-contenedor">
     <table class="tabla">
-      <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Usuario</th><th scope="col">Sala</th><th scope="col">Tarjeta</th><th scope="col">Origen</th></tr></thead>
+      <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Usuario</th><th scope="col">Realizado por</th><th scope="col">Sala</th><th scope="col">Tarjeta</th><th scope="col">Origen</th></tr></thead>
       <tbody>
       {% for r in registros %}
         <tr>
           <td class="mono">{{ r.fecha.strftime('%d/%m/%Y %H:%M:%S') }}</td>
-          <td>{{ nombres.get(r.evento, r.evento) }}</td>
+          <td>{{ r.descripcion }}{% if r.detalle %}<span class="tabla__sub">{{ r.detalle }}</span>{% endif %}</td>
           <td>{% if r.cedula %}{{ r.nombre_usuario }} {{ r.apellido_usuario }}<span class="tabla__sub mono">{{ r.cedula }}</span>{% else %}—{% endif %}</td>
+          <td>{% if r.actor_nombre %}{{ r.actor_nombre }} {{ r.actor_apellido }}{% else %}—{% endif %}</td>
           <td>{{ r.nombre_area or '—' }}</td>
           <td class="mono">{{ r.codigo_tarjeta or '—' }}</td>
-          <td>{{ r.origen }}</td>
+          <td>{{ {'WEB': 'Web', 'RFID': 'Lector', 'SISTEMA': 'Sistema'}[r.origen] }}{% if r.ip %}<span class="tabla__sub mono">{{ r.ip }}</span>{% endif %}</td>
         </tr>
       {% else %}
-        <tr><td colspan="6" class="tabla__vacio">No hay eventos con esos filtros.</td></tr>
+        <tr><td colspan="7" class="tabla__vacio">No hay eventos con esos filtros.</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
 </section>
+
+{% if wifi %}
+<section class="panel">
+  <div class="panel__cabecera"><h2>Conexiones Wi-Fi (FreeRADIUS)</h2></div>
+  <div class="tabla-contenedor">
+    <table class="tabla">
+      <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario (cédula)</th><th scope="col">Resultado</th></tr></thead>
+      <tbody>
+      {% for w in wifi %}
+        <tr>
+          <td class="mono">{{ w.authdate.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+          <td class="mono">{{ w.username }}</td>
+          <td><span class="insignia insignia--{{ 'vigente' if w.reply == 'Access-Accept' else 'expirada' }}">{{ 'Aceptado' if w.reply == 'Access-Accept' else 'Rechazado' }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

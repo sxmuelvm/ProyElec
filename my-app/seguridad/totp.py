@@ -1,17 +1,5 @@
-"""Seguridad: autenticador propio basado en TOTP (RFC 6238).
-
-La aplicación y el autenticador del usuario comparten una semilla secreta y calculan el
-mismo código a partir de la hora, sin enviarlo por la red. Códigos de 4 dígitos que cambian
-cada 120 s (se escriben en el teclado matricial 4x3 del lector).
-
-Medidas contra la adivinación de 4 dígitos (10 000 combinaciones):
-  - se acepta solo el intervalo actual y el anterior (desfase de reloj);
-  - un código aceptado no puede volver a usarse (usuarios.totp_ultimo_paso);
-  - tras INTENTOS_TOTP fallos la tarjeta se bloquea BLOQUEO_TOTP_MIN minutos.
-
-Implementación propia del estándar (HMAC-SHA1 + truncamiento dinámico): las librerías
-habituales como pyotp solo aceptan 6 a 10 dígitos.
-"""
+"""Autenticador propio (TOTP, RFC 6238): códigos de 4 dígitos que cambian cada 120 s.
+Hecho a mano porque pyotp no acepta menos de 6 dígitos."""
 import base64
 import hashlib
 import hmac
@@ -52,11 +40,7 @@ def codigo(secreto, paso=None):
 
 
 def verificar(secreto_guardado, codigo_ingresado, ultimo_paso):
-    """Devuelve (resultado, paso):
-         ("OK", paso)      código correcto y nunca usado
-         ("REUSADO", paso) código correcto pero ya utilizado
-         ("INCORRECTO", None)
-    """
+    """Devuelve ("OK", paso), ("REUSADO", paso) o ("INCORRECTO", None)."""
     if not secreto_guardado:
         return "INCORRECTO", None
     secreto = cifrado.descifrar(secreto_guardado)

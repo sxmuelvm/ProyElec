@@ -1,8 +1,5 @@
-"""Seguridad: hash de contraseñas con bcrypt.
-
-Las contraseñas antiguas (scrypt de werkzeug) se siguen aceptando y se convierten a bcrypt
-automáticamente la próxima vez que el usuario inicia sesión.
-"""
+"""Hash de contraseñas con bcrypt.
+Los hash antiguos (scrypt) se convierten a bcrypt al iniciar sesión."""
 import bcrypt
 from werkzeug.security import check_password_hash
 
@@ -45,6 +42,5 @@ def requiere_migracion(hash_guardado):
         return True
 
 
-# Hash de relleno: si la cédula no existe se verifica contra él para que la respuesta
-# tarde lo mismo y no revele qué cédulas están registradas.
+# Se usa cuando la cédula no existe, para que la respuesta tarde lo mismo
 HASH_FALSO = bcrypt.hashpw(b"relleno-sin-uso", bcrypt.gensalt(config.COSTO_BCRYPT)).decode("ascii")

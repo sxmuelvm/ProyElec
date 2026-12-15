@@ -1,13 +1,7 @@
-"""Punto de entrada.
+"""Punto de entrada: cd my-app y python run.py
 
-  Local (Windows o Linux):  cd my-app  y  python run.py
-  Servidor Linux:           gunicorn --chdir my-app --workers 1 --threads 4 --bind 127.0.0.1:8000 run:app
-  Nube (Cloud Run):         ver Dockerfile
-
-IMPORTANTE: con el Arduino conectado use UN solo proceso (python run.py, o gunicorn con
---workers 1). Cada proceso intentaría abrir el mismo puerto serie y solo uno puede tenerlo.
-Por eso aquí debug=False: el modo debug de Flask arranca un segundo proceso (recargador).
-"""
+Con el Arduino conectado use un solo proceso (gunicorn --workers 1),
+porque el puerto serie solo lo puede abrir uno."""
 import os
 
 from app import crear_app

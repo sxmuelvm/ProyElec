@@ -1,9 +1,5 @@
-"""Seguridad: cifrado de las semillas del autenticador en la base de datos.
-
-Si el .env define CLAVE_CIFRADO (clave Fernet), las semillas TOTP se guardan cifradas;
-así un volcado de la base no permite generar códigos. Sin CLAVE_CIFRADO se guardan tal cual.
-Generar la clave:  python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-"""
+"""Cifra las semillas del autenticador con CLAVE_CIFRADO (Fernet).
+Sin esa clave en el .env se guardan sin cifrar."""
 import config
 
 _PREFIJO = "f1:"

@@ -1,14 +1,5 @@
-"""Seguridad: registro de eventos en archivos (los lee Fail2Ban).
-
-  logs/app.log     eventos del sistema y de seguridad. Líneas para Fail2Ban:
-                     LOGIN_FAIL ip=<IP> cedula='...'
-                     LOGIN_2FA_FAIL ip=<IP> cedula='...'
-                     ACCESO_FAIL ip=<IP> motivo=...
-  logs/access.log  una línea por petición (solo si LOG_ACCESOS=1; con nginx se usa su propio log)
-
-La IP se escribe siempre ANTES de cualquier dato del usuario y estos se escriben con %r,
-para que nadie pueda inyectar una línea falsa que haga banear a otra IP.
-"""
+"""Logs en archivo. Fail2Ban lee las líneas LOGIN_FAIL, LOGIN_2FA_FAIL y ACCESO_FAIL.
+La IP va primero para que nadie pueda falsificar la IP de otro."""
 import logging
 from logging.handlers import RotatingFileHandler
 

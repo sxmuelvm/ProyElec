@@ -1,20 +1,7 @@
-"""Simulador del Arduino para probar el sistema sin hardware.
+"""Simulador del Arduino para probar sin hardware.
 
-Se comporta como el firmware real: envía READY, una lectura ENV cada 2,5 s y permite
-"pasar tarjetas" y "pulsar teclas" escribiendo en la consola. Muestra los comandos que la
-aplicación le envía (IDLE, WAIT, OPEN, DENY, LOCK, CAPT).
-
-Uso:
-  1. python herramientas/simulador_arduino.py            (escucha en 127.0.0.1:7777)
-  2. En el .env:  SERIAL_PUERTO=socket://127.0.0.1:7777
-  3. cd my-app  y  python run.py
-
-Órdenes en la consola del simulador:
-  t A1B2C3D4     pasar la tarjeta con ese UID
-  k 1234#        pulsar teclas (dígitos, * para borrar, # para enviar)
-  temp 33.5      fijar la temperatura simulada (°C)
-  q              salir
-"""
+Uso: ejecute este archivo y ponga en el .env SERIAL_PUERTO=socket://127.0.0.1:7777
+Órdenes: t <UID> (tarjeta) · k <teclas> (teclado) · temp <°C> · q (salir)"""
 import argparse
 import math
 import random
@@ -51,8 +38,7 @@ class Simulador:
             else:
                 t = 27 + 4 * math.sin((time.time() - inicio) / 60) + random.uniform(-0.2, 0.2)
             h = 55 + random.uniform(-2, 2)
-            # misma ley de control que el firmware: se enciende a 24 °C, se apaga bajo 23 °C,
-            # 35 % (PWM 90) a 24 °C, lineal hasta 100 % a 32 °C
+            # Misma regla del firmware: 24 °C enciende, bajo 23 °C apaga, 32 °C al máximo
             if self.ventilador and t < 23:
                 self.ventilador = False
             elif not self.ventilador and t >= 24:

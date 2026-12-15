@@ -1,21 +1,7 @@
-"""Controlador del lector físico (nodo B) y del nodo ambiental (nodo A).
+"""Lector físico (nodo B) y sensor de ambiente (nodo A).
 
-Recibe las líneas del Arduino, aplica la MISMA validación que la pantalla web
-(clave_controller) y responde con comandos para el LED y el servo.
-
-Modos del lector
-  SCAN   (normal) una tarjeta inicia el ingreso a la sala configurada como "sala del lector".
-  CREAR  el administrador pulsa "Leer tarjeta" en el formulario de usuarios: la siguiente
-         tarjeta NO abre la puerta; su UID se entrega al formulario.
-
-Fases del ingreso en SCAN
-  REPOSO -> (tarjeta válida, modo 2FA) -> ESPERANDO_CODIGO -> (#) -> OPEN | DENY
-  En ESPERANDO_CODIGO:  dígito = se agrega (máx. 4) | * = borra todo | # = envía.
-  Si pasan VENTANA_CODIGO_SEG sin enviar, se cancela (TIEMPO_AGOTADO).
-
-Nodo ambiental: cada lectura actualiza el panel en vivo; en la base se guarda una cada
-intervalo_guardado_seg y otra inmediata cada vez que la temperatura cruza el umbral.
-"""
+Modo SCAN: la tarjeta pide entrar a la sala del lector.
+Modo CREAR: la tarjeta se captura para el formulario de usuarios."""
 import logging
 import threading
 import time
@@ -56,7 +42,7 @@ class Lector:
         self._config = None
         self._config_leida = 0.0
 
-    # ------------------------------------------------------------------ utilidades
+    # --- utilidades ---
     def _reiniciar(self):
         self.fase = "REPOSO"
         self.uid = None
@@ -83,7 +69,7 @@ class Lector:
         for comando in comandos:
             puente.enviar(comando)
 
-    # ------------------------------------------------------------------ entrada del Arduino
+    # --- entrada del Arduino ---
     def al_recibir(self, linea):
         try:
             with self._candado:
@@ -134,7 +120,7 @@ class Lector:
                 self._reiniciar()
                 self._enviar("IDLE", "DENY")
 
-    # ------------------------------------------------------------------ nodo B: acceso
+    # --- nodo B: acceso ---
     def _tarjeta(self, uid):
         if self.modo_lector == "CREAR":
             self.captura = {"uid": uid, "hora": datetime.now().strftime("%H:%M:%S")}
@@ -211,7 +197,7 @@ class Lector:
         self._reiniciar()
         self._enviar("IDLE", "OPEN")
 
-    # ------------------------------------------------------------------ nodo A: ambiente
+    # --- nodo A: ambiente ---
     def _ambiente(self, texto):
         try:
             valores = dict(par.split("=", 1) for par in texto.split(";") if "=" in par)
@@ -242,7 +228,7 @@ class Lector:
             self._ultimo_guardado = ahora
         self._alerta = alerta
 
-    # ------------------------------------------------------------------ desde la web
+    # --- desde la web ---
     def activar_crear(self):
         """Modo CREAR: la próxima tarjeta se entrega al formulario de usuarios."""
         with self._candado:

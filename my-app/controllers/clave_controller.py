@@ -1,20 +1,7 @@
-"""Controlador: validación de ingreso a sala (web y lector RFID) y claves del administrador.
+"""Validación del ingreso a una sala (web y lector) y claves del administrador.
 
-Modos de autenticación (tabla configuracion, se cambia desde la aplicación):
-  1FA        solo la tarjeta.
-  2FA_TOTP   tarjeta + código de 4 dígitos del autenticador propio del usuario.
-  2FA_ADMIN  tarjeta + clave de 4 dígitos generada por el administrador (un solo uso).
-
-Orden de validación (igual para la pantalla web y para el lector físico):
-  1. Tarjeta con formato válido (8 o 14 hex) que pertenezca a un usuario activo.
-  2. Permiso vigente para la sala (fechas desde/hasta).
-  3. Formato del código (4 dígitos).
-  4-6. Según el modo:
-       2FA_ADMIN: se compara solo con la clave más reciente; no expirada ni usada;
-                  menos de 3 intentos fallidos con esa clave.
-       2FA_TOTP : la tarjeta no está bloqueada por intentos; el código corresponde al
-                  intervalo actual o al anterior y no se usó antes.
-"""
+Modos: 1FA (solo tarjeta), 2FA_TOTP (tarjeta + autenticador),
+2FA_ADMIN (tarjeta + clave que genera el administrador)."""
 import hmac
 import logging
 import secrets
@@ -67,7 +54,7 @@ def estado_clave(id_usuario):
 
 # ---------------- Validación ----------------
 def _tarjeta_y_permiso(id_area, tarjeta_texto, origen, id_sesion):
-    """Pasos 1 y 2. Devuelve (usuario, tarjeta)."""
+    """Valida la tarjeta y el permiso para la sala. Devuelve (usuario, tarjeta)."""
     tarjeta = validaciones.tarjeta(tarjeta_texto)
     registro_tarjeta = (tarjeta_texto or "").strip().upper()[:20] or None
     if area_model.obtener(id_area) is None:
@@ -111,17 +98,17 @@ def acceso_un_factor(id_area, tarjeta_texto, origen="WEB", id_sesion=None):
 
 
 def _verificar_clave_admin(usuario, id_area, tarjeta, clave, origen):
-    """Pasos 4 a 6 del modo 2FA_ADMIN (lógica original del sistema)."""
+    """Valida la clave del administrador: la última, vigente, sin usar y con intentos."""
     id_usuario = usuario["id_usuario"]
-    estado = estado_clave(id_usuario)                                         # paso 4
+    estado = estado_clave(id_usuario)
     if estado is None:
         raise Rechazo("SIN_CLAVE", "No tiene una clave generada. Pida una al administrador.")
-    if estado["estado"] == "Usada":                                          # paso 5
+    if estado["estado"] == "Usada":
         raise Rechazo("USADA", "Esta clave ya fue usada. Pida una nueva.")
     if estado["estado"] == "Expirada":
         auditoria_model.registrar("CLAVE_EXPIRADA", origen, id_usuario, id_area, tarjeta)
         raise Rechazo("EXPIRADA", "Clave expirada.")
-    if estado["estado"] == "Bloqueada":                                      # paso 6
+    if estado["estado"] == "Bloqueada":
         raise Rechazo("BLOQUEADA", f"Agotó los {config.INTENTOS_CLAVE} intentos. Pida una nueva clave.")
 
     if not hmac.compare_digest(clave, estado["clave"]):
@@ -140,7 +127,7 @@ def totp_bloqueado(id_usuario):
 
 
 def _verificar_totp(usuario, id_area, tarjeta, clave, origen):
-    """Pasos 4 a 6 del modo 2FA_TOTP."""
+    """Valida el código del autenticador: correcto, sin usar y tarjeta no bloqueada."""
     id_usuario = usuario["id_usuario"]
     if totp_bloqueado(id_usuario):
         raise Rechazo("BLOQUEADA", f"Tarjeta bloqueada por {config.INTENTOS_TOTP} códigos incorrectos. "
@@ -171,7 +158,7 @@ def verificar_clave(id_area, tarjeta_texto, clave_texto, origen="WEB", id_sesion
     if modo_actual == "1FA":
         return conceder(usuario, id_area, tarjeta, origen)
 
-    clave = validaciones.clave(clave_texto)                                   # paso 3
+    clave = validaciones.clave(clave_texto)
     if clave is None:
         raise Rechazo("FORMATO", f"El código tiene {config.LONGITUD_CLAVE} dígitos.")
     try:

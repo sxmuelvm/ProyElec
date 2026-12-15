@@ -1,8 +1,5 @@
-"""Controlador: inicio y cierre de sesión con bloqueo por intentos fallidos.
-
-Los administradores con autenticador registrado inician sesión en dos pasos:
-contraseña y luego el código de 4 dígitos de su autenticador (2FA).
-"""
+"""Inicio y cierre de sesión.
+Los administradores con autenticador entran en dos pasos: contraseña y código."""
 import logging
 import secrets
 import time

@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 RAIZ_PROYECTO = Path(__file__).resolve().parent.parent
 
-# Carga el .env de la raíz del proyecto (en la nube las variables vienen de Secret Manager)
+# Lee el .env de la raíz del proyecto
 load_dotenv(RAIZ_PROYECTO / ".env")
 
 
@@ -15,7 +15,7 @@ def _bool(nombre, defecto="0"):
     return os.environ.get(nombre, defecto).strip().lower() in ("1", "true", "si", "sí", "yes")
 
 
-# ---- Código de tarjeta (UID del RFID: 4 bytes = 8 hex, 7 bytes = 14 hex) ----
+# ---- Tarjeta RFID (8 o 14 caracteres) ----
 LONGITUDES_TARJETA = (8, 14)
 
 # ---- Clave generada por el administrador (modo 2FA_ADMIN) ----

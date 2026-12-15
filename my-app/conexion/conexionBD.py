@@ -1,9 +1,4 @@
-"""Conexión a MariaDB/MySQL con SQLAlchemy (usuario usertech).
-
-Local o servidor Linux: por host y puerto. Cloud Run: por el socket de Cloud SQL.
-Cada hilo usa su propia sesión (scoped_session); Flask la cierra al terminar la petición
-y el hilo del Arduino abre y cierra la suya con `sesion()`.
-"""
+"""Conexión a MariaDB/MySQL con SQLAlchemy."""
 import logging
 import os
 from contextlib import contextmanager
@@ -47,7 +42,7 @@ def _crear_motor():
 
 def _zona_horaria():
     zona = os.environ.get("DB_ZONA_HORARIA", "-05:00").strip()
-    # Solo se acepta el formato ±HH:MM para que no pueda inyectarse SQL desde el .env
+    # Solo formato ±HH:MM, para que no se pueda inyectar SQL
     if len(zona) == 6 and zona[0] in "+-" and zona[1:3].isdigit() and zona[3] == ":" and zona[4:].isdigit():
         return zona
     raise RuntimeError("DB_ZONA_HORARIA debe tener el formato ±HH:MM, por ejemplo -05:00.")
@@ -74,11 +69,8 @@ def cerrar_sesion_hilo(_error=None):
 
 @contextmanager
 def sesion():
-    """Bloque transaccional: confirma al terminar o revierte si hay error.
-
-    Se puede anidar: solo el bloque más externo confirma. Así una operación compuesta
-    (por ejemplo, crear un usuario y sus credenciales Wi-Fi) se guarda completa o nada.
-    """
+    """Transacción: guarda al terminar o deshace si hay error.
+    Si se anida, solo el bloque de afuera guarda."""
     s = Sesion()
     profundidad = s.info.get("profundidad", 0)
     s.info["profundidad"] = profundidad + 1

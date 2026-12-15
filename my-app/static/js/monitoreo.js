@@ -1,5 +1,4 @@
-/* Panel en vivo: consulta /api/panel cada 2,5 s y muestra temperatura, humedad, ventilador,
-   estado del lector, dígitos ingresados (●●○○) y el gráfico de temperatura. */
+/* Panel en vivo: pide /api/panel cada 2,5 s y actualiza la pantalla. */
 (function () {
   "use strict";
 

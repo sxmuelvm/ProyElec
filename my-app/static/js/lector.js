@@ -1,5 +1,4 @@
-/* Formulario de usuarios: "Leer con el lector" (modo CREAR).
-   Pone el lector en modo registro, espera la tarjeta y escribe su UID en el campo. */
+/* Botón "Leer con el lector": espera una tarjeta y escribe su código en el formulario. */
 (function () {
   "use strict";
 

@@ -16,8 +16,7 @@ def crear_app(iniciar_arduino=True):
     if len(app.config["SECRET_KEY"]) < 32:
         raise RuntimeError("Falta SECRET_KEY en el .env (mínimo 32 caracteres).")
     if config.DETRAS_DE_PROXY:
-        # nginx (Linux) o Cloud Run envían la IP real en X-Forwarded-For; sin esto todas las
-        # peticiones parecerían venir de 127.0.0.1 y Fail2Ban no podría bloquear al atacante.
+        # Toma la IP real que envía nginx (necesario para Fail2Ban)
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     registro.configurar(app)

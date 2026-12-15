@@ -1,12 +1,5 @@
-"""Sincronización de credenciales Wi-Fi con la base de FreeRADIUS (rlm_sql).
-
-Usuario Wi-Fi = cédula. Contraseña Wi-Fi = la misma de la aplicación, guardada como
-NT-Password (MD4 de la contraseña en UTF-16LE), porque el Wi-Fi empresarial usa PEAP-MSCHAPv2,
-que no admite bcrypt. La aplicación conserva su propio hash bcrypt.
-
-Se ejecuta dentro de la misma transacción que el cambio del usuario: si algo falla, no se
-guarda nada en ninguna de las dos bases. Se activa con RADIUS_SINCRONIZAR=1 en el .env.
-"""
+"""Copia los usuarios a la base de FreeRADIUS para el Wi-Fi.
+Usuario = cédula; contraseña = la misma, guardada como NT-Password (lo que pide PEAP)."""
 import logging
 
 from Crypto.Hash import MD4                     # pycryptodome (hashlib ya no trae MD4 en OpenSSL 3)

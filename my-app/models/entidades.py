@@ -1,7 +1,4 @@
-"""Entidades ORM (SQLAlchemy) que reflejan las tablas de database/tecnotech.sql.
-
-El esquema lo crea el script SQL; estas clases no crean ni modifican tablas.
-"""
+"""Clases ORM de las tablas. El esquema lo crea database/tecnotech.sql."""
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
@@ -17,7 +14,7 @@ class Base(DeclarativeBase):
     pass
 
 
-# ---------------------------------------------------------------- tecnotech
+# --- tecnotech ---
 class Rol(Base):
     __tablename__ = "rol"
     id_rol: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -115,7 +112,7 @@ class LecturaAmbiental(Base):
     fecha: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-# ---------------------------------------------------------------- radius (FreeRADIUS)
+# --- radius (FreeRADIUS) ---
 class RadCheck(Base):
     __tablename__ = "radcheck"
     __table_args__ = {"schema": config.RADIUS_DB}

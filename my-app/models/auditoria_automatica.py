@@ -1,15 +1,10 @@
-"""Auditoría automática con eventos del ORM de SQLAlchemy.
-
-Cada vez que se crea, modifica o elimina un usuario, una sala, un acceso o la configuración,
-se registra en la tabla auditoria QUIÉN lo hizo (id_actor), sobre QUÉ (id_usuario / id_area)
-y QUÉ cambió (detalle). Nunca se registran contraseñas ni semillas del autenticador.
-"""
+"""Auditoría automática: registra quién crea, cambia o borra
+usuarios, salas, accesos y configuración. Nunca guarda contraseñas ni semillas."""
 from sqlalchemy import event, insert, inspect
 
 from models.entidades import AccesoArea, Area, Auditoria, Configuracion, Usuario
 
-# Campos que se pueden mostrar en el detalle. password, totp_secreto y totp_ultimo_paso
-# quedan fuera a propósito.
+# Campos que se muestran en el detalle (sin contraseña ni datos del autenticador)
 _CAMPOS_USUARIO = {"cedula": "cédula", "nombre_usuario": "nombre", "apellido_usuario": "apellido",
                    "correo": "correo", "codigo_tarjeta": "tarjeta", "id_rol": "rol"}
 _CAMPOS_AREA = {"nombre_area": "nombre", "descripcion_area": "descripción", "ubicacion_area": "ubicación"}
@@ -58,7 +53,7 @@ def _describir(cambios, nombres):
     return "; ".join(f"{nombres[c]}: {_texto(c, a)} → {_texto(c, d)}" for c, (a, d) in cambios.items())
 
 
-# ------------------------------------------------------------------ usuarios
+# --- usuarios ---
 @event.listens_for(Usuario, "after_insert")
 def _usuario_creado(_mapper, conexion, u):
     _escribir(conexion, "USUARIO_CREADO", id_usuario=u.id_usuario,
@@ -84,7 +79,7 @@ def _usuario_modificado(_mapper, conexion, u):
         _escribir(conexion, "AUTENTICADOR_REGISTRADO", id_usuario=u.id_usuario)
 
 
-# ------------------------------------------------------------------ salas
+# --- salas ---
 @event.listens_for(Area, "after_insert")
 def _sala_creada(_mapper, conexion, a):
     _escribir(conexion, "SALA_CREADA", id_area=a.id_area, detalle=a.nombre_area)
@@ -103,7 +98,7 @@ def _sala_eliminada(_mapper, conexion, a):
     _escribir(conexion, "SALA_ELIMINADA", detalle=f"{a.nombre_area} (id {a.id_area})")
 
 
-# ------------------------------------------------------------------ accesos
+# --- accesos ---
 @event.listens_for(AccesoArea, "after_insert")
 def _acceso_asignado(_mapper, conexion, a):
     _escribir(conexion, "ACCESO_ASIGNADO", id_usuario=a.id_usuario, id_area=a.id_area,
@@ -123,7 +118,7 @@ def _acceso_eliminado(_mapper, conexion, a):
     _escribir(conexion, "ACCESO_ELIMINADO", id_usuario=a.id_usuario, id_area=a.id_area)
 
 
-# ------------------------------------------------------------------ configuración
+# --- configuración ---
 @event.listens_for(Configuracion, "after_update")
 def _configuracion_cambiada(_mapper, conexion, c):
     cambios = _cambios(c, _CAMPOS_CONFIG)

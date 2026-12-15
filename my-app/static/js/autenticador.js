@@ -1,9 +1,5 @@
-/* Autenticador propio de TecnoTech (como Google Authenticator).
-   - La llave (semilla Base32) llega en el fragmento del enlace del QR (#s=...&u=...&n=...).
-     El fragmento nunca viaja al servidor; se guarda solo en este teléfono (localStorage)
-     y se borra de la barra de direcciones.
-   - El código TOTP (RFC 6238, HMAC-SHA1) se calcula aquí, sin internet. SHA-1 está
-     implementado en este archivo para funcionar también sin HTTPS (crypto.subtle exige HTTPS). */
+/* Autenticador de TecnoTech: guarda la llave en el teléfono y calcula el código sin internet.
+   SHA-1 está escrito aquí para que funcione también sin HTTPS. */
 (function () {
   "use strict";
 
@@ -14,7 +10,7 @@
   var INTERVALO = parseInt(raiz.getAttribute("data-intervalo"), 10) || 120;
   var CLAVE_ALMACEN = "tecnotech.autenticador.v1";
 
-  /* ------------------------------------------------------------ SHA-1 y HMAC */
+  /* --- SHA-1 y HMAC --- */
   function rotl(x, n) { return (x << n) | (x >>> (32 - n)); }
 
   function sha1(bytes) {
@@ -59,7 +55,7 @@
     return sha1(externo.concat(sha1(interno.concat(mensaje))));
   }
 
-  /* ------------------------------------------------------------ TOTP */
+  /* --- TOTP --- */
   var ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
   function base32(texto) {
@@ -85,7 +81,7 @@
   }
   window.TTTotp = { codigo: codigoTotp };          // usado en las pruebas
 
-  /* ------------------------------------------------------------ almacenamiento */
+  /* --- almacenamiento --- */
   function leer() {
     try { return JSON.parse(window.localStorage.getItem(CLAVE_ALMACEN)) || []; }
     catch (e) { return []; }
@@ -113,7 +109,7 @@
     window.history.replaceState(null, "", window.location.pathname);
   }
 
-  /* ------------------------------------------------------------ pantalla */
+  /* --- pantalla --- */
   var lista = raiz.querySelector("[data-lista]");
   var plantilla = raiz.querySelector("[data-plantilla-cuenta]");
   var vacio = raiz.querySelector("[data-vacio]");

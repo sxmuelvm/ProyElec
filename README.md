@@ -18,17 +18,18 @@ Sistema de control de acceso a las salas del data center y monitoreo ambiental, 
 
 En **MySQL Workbench** o **HeidiSQL**, con el usuario `root`:
 
-1. Abra `database/tecnotech.sql`.
-2. En la **sección 6**, cambie `Cambiar_Esta_Clave_2026*` por la contraseña que usará `usertech`.
-3. Ejecute **todo** el script (⚡).
+Ejecute **completos** los dos scripts, **en este orden**:
 
-El script sirve **igual para MariaDB y para MySQL 8** (se probó en MariaDB 10.11 y MySQL 8.0; la sintaxis usada es común a ambos), por eso hay un solo script local. Crea:
+| Orden | Script | Qué crea |
+|---|---|---|
+| 1 | `database/tecnotech.sql` | Base `tecnotech` (9 tablas y datos iniciales) y el usuario `usuariotec` con permisos mínimos |
+| 2 | `database/radius.sql` | Base `radius` (tablas de FreeRADIUS para el Wi-Fi) y los permisos de `usuariotec` sobre ella |
 
-- la base `tecnotech` (9 tablas, datos iniciales);
-- la base `radius` (tablas oficiales de FreeRADIUS con los usuarios iniciales);
-- el usuario `usertech@localhost` con permisos mínimos.
+`radius.sql` necesita que `usuariotec` ya exista; por eso va segundo. Los dos sirven igual para MariaDB y MySQL 8.
 
-> ⚠️ Si las bases ya existen **las borra y las vuelve a crear**: se pierden los datos.
+Usuario de la base: `usuariotec` · contraseña: `uno234cinco`.
+
+> ⚠️ Cada script **borra y vuelve a crear** su base: se pierden los datos. Puede repetir uno solo sin afectar al otro.
 
 ### 1.2 Archivo `.env`
 
@@ -37,7 +38,7 @@ Copie `.env.example` como `.env` (en la raíz del proyecto, junto a este README)
 | Variable | Valor |
 |---|---|
 | `SECRET_KEY` | `py -c "import secrets; print(secrets.token_hex(32))"` |
-| `DB_PASS` | la contraseña de `usertech` del paso 1.1 |
+| `DB_USER` / `DB_PASS` | `usuariotec` / `uno234cinco` |
 | `CLAVE_CIFRADO` | `py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` (después de instalar las dependencias) |
 | `SERIAL_PUERTO` | `COM3` (el que tenga el Arduino) o vacío si aún no lo conecta |
 
@@ -60,7 +61,7 @@ python run.py
 
 Abra http://127.0.0.1:5000
 
-> Si actualiza desde la versión anterior: ejecute de nuevo `database/tecnotech.sql`, agregue al `.env` las variables nuevas de `.env.example` y vuelva a correr `pip install -r requirements.txt` (cambió `mysql-connector-python` por SQLAlchemy + PyMySQL).
+> Si actualiza desde la versión anterior: ejecute de nuevo `database/tecnotech.sql` y `database/radius.sql`, agregue al `.env` las variables nuevas de `.env.example` y vuelva a correr `pip install -r requirements.txt` (cambió `mysql-connector-python` por SQLAlchemy + PyMySQL).
 
 ---
 
@@ -72,7 +73,6 @@ Las cédulas son **válidas** (dígito verificador módulo 10), porque el sistem
 |---|---|---|---|---|---|
 | Administrador | Samuel Vallejo | 0102030400 | Admin2026* | A1B2C3D4 | Todas |
 | Usuario | Christian Criollo | 0103040507 | Usuario2026* | A3F2C19B | Monitoreo, Servidores, Baterías |
-| Usuario | Cristian Marín | 0104050604 | Usuario2026* | 04A1B2C3D4E5F6 | Servidores, Infraestructura |
 | Usuario | Félix Ayavaca | 0105060701 | Usuario2026* | 5D7E9F1A | Baterías |
 | Usuario | Edisson Bravo | 0106070808 | Usuario2026* | 7C3E9A12B4D6F8 | Infraestructura |
 
@@ -212,11 +212,11 @@ El simulador muestra qué haría el LED/servo con cada orden recibida.
 
 Normalización: los estados (clave vigente/expirada/usada, bloqueo por intentos, alerta de temperatura) **se calculan** con consultas en vez de guardarse dos veces; los tipos de evento están en su propio catálogo con clave foránea; las bajas son lógicas (`activo = 0`) para no perder el historial. Las altas, cambios y bajas de usuarios, salas, accesos y configuración se auditan **automáticamente** mediante eventos del ORM (`models/auditoria_automatica.py`), sin guardar contraseñas ni llaves.
 
-Permisos de `usertech`: `auditoria` y `lecturas_ambientales` solo admiten `SELECT, INSERT` (nadie puede borrar el historial desde la aplicación); `rol` y `tipo_evento` solo lectura; no puede crear ni borrar tablas.
+Permisos de `usuariotec`: `auditoria` y `lecturas_ambientales` solo admiten `SELECT, INSERT` (nadie puede borrar el historial desde la aplicación); `rol` y `tipo_evento` solo lectura; no puede crear ni borrar tablas.
 
 ### Nube (Google Cloud SQL)
 
-`database/tecnotech_cloud.sql` es el mismo esquema, con `usertech@'%'` porque Cloud Run se conecta desde fuera del servidor. Cambie su contraseña (sección 6) por una distinta de la local. En la nube use `RADIUS_SINCRONIZAR=0` y deje `SERIAL_PUERTO` vacío.
+`database/tecnotech_cloud.sql` es de la versión anterior (un solo script con `usertech@'%'`) y ya no se usa: el proyecto trabaja en local.
 
 ---
 
@@ -229,7 +229,8 @@ sudo useradd --system --home /opt/tecnotech --shell /sbin/nologin tecnotech
 sudo git clone <URL del repositorio> /opt/tecnotech
 cd /opt/tecnotech
 sudo python3 -m venv venv && sudo venv/bin/pip install -r requirements.txt
-sudo mariadb < database/tecnotech.sql               # antes cambie la contraseña de usertech
+sudo mariadb < database/tecnotech.sql
+sudo mariadb < database/radius.sql
 sudo cp .env.example .env && sudo nano .env          # SECRET_KEY y CLAVE_CIFRADO NUEVOS
 sudo mkdir -p /var/log/tecnotech
 sudo chown -R tecnotech:tecnotech /opt/tecnotech /var/log/tecnotech
@@ -295,8 +296,9 @@ sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload
 ProyElec/
 ├── arduino/tecnotech_nodos/        Firmware del Arduino UNO
 ├── database/
-│   ├── tecnotech.sql               Base local (MariaDB y MySQL)
-│   └── tecnotech_cloud.sql         Base para Google Cloud SQL (usertech@%)
+│   ├── tecnotech.sql               1) Base de la aplicación y usuario usuariotec
+│   ├── radius.sql                  2) Base del Wi-Fi (FreeRADIUS)
+│   └── tecnotech_cloud.sql         Versión anterior para la nube (ya no se usa)
 ├── despliegue/                     systemd, nginx y Fail2Ban para Rocky Linux
 ├── herramientas/
 │   └── simulador_arduino.py        Arduino simulado para pruebas

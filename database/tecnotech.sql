@@ -1,16 +1,13 @@
 -- =====================================================================
---  TecnoTech Ecuador · Smart Data Center
---  Base de datos del sistema de control de acceso y monitoreo ambiental
+--  TecnoTech · Smart Data Center
+--  Script 1 de 2: base de datos de la aplicación (tecnotech)
 --
---  Compatible con MariaDB 10.11 y MySQL 8 (la sintaxis es la misma).
---  Ejecutar UNA sola vez, completo, con un usuario administrador (root):
---      Windows : MySQL Workbench / HeidiSQL  -> abrir y ejecutar todo
---      Linux   : sudo mariadb < database/tecnotech.sql   (o sudo mysql < ...)
---  Probado en MariaDB 10.11 y MySQL 8.0.
+--  Sirve para MariaDB y MySQL 8. Ejecútelo completo con root:
+--      Windows : HeidiSQL o MySQL Workbench
+--      Linux   : sudo mariadb < database/tecnotech.sql
+--  Después ejecute database/radius.sql.
 --
---  ANTES de ejecutar: cambie la contraseña de usertech (sección 6)
---  y escriba la misma en DB_PASS del archivo .env.
---  ATENCIÓN: borra y vuelve a crear las bases tecnotech y radius.
+--  ATENCIÓN: borra y vuelve a crear la base tecnotech.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -18,10 +15,9 @@ SET NAMES utf8mb4;
 -- ========== 1. LIMPIEZA ==========
 DROP DATABASE IF EXISTS tecnotech_dc;          -- base de prueba anterior
 DROP DATABASE IF EXISTS tecnotech;
-DROP DATABASE IF EXISTS radius;
-DROP USER IF EXISTS 'usertech'@'localhost';
+DROP USER IF EXISTS 'usertech'@'localhost';    -- usuario anterior de la aplicación
 
--- ========== 2. BASE DE DATOS DEL SISTEMA ==========
+-- ========== 2. BASE DE DATOS ==========
 CREATE DATABASE tecnotech CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE tecnotech;
 
@@ -207,9 +203,8 @@ VALUES (1, '2FA_TOTP', 2, 32.0, 60);
 INSERT INTO usuarios (id_usuario, cedula, nombre_usuario, apellido_usuario, correo, codigo_tarjeta, password, id_rol) VALUES
 (1, '0102030400', 'Samuel',    'Vallejo', 'samuel.vallejo@tecnotech.test',    'A1B2C3D4',       '$2b$12$R785mR.EAidMjOCFkiocmOvjH4YW1CbjXAjCrMMk9FdVuy/7vJnVe', 1),
 (2, '0103040507', 'Christian', 'Criollo', 'christian.criollo@tecnotech.test', 'A3F2C19B',       '$2b$12$azNbXvzeaefnm4UBo.maLO8GIg6gUbfRlk8acE67yGB/uh0hMZXhq', 2),
-(3, '0104050604', 'Cristian',  'Marín',   'cristian.marin@tecnotech.test',    '04A1B2C3D4E5F6', '$2b$12$/2nCvbR/4ZSoOI6HHGCqw.HoLVcJEoHMDk76SLD6KQ.SLKtoSZ15i', 2),
-(4, '0105060701', 'Félix',     'Ayavaca', 'felix.ayavaca@tecnotech.test',     '5D7E9F1A',       '$2b$12$OEa6HFsrSHlfQattwVmLS.rWEvj6nlIOR2ii2Kmdh3w0AlQ8cPLmC', 2),
-(5, '0106070808', 'Edisson',   'Bravo',   'edisson.bravo@tecnotech.test',     '7C3E9A12B4D6F8', '$2b$12$wTaEx5GSNiwipeSuN41nm.ZIRMmJbuHV5k4Pm1u67.yJQNX2ZGIH6', 2);
+(3, '0105060701', 'Félix',     'Ayavaca', 'felix.ayavaca@tecnotech.test',     '5D7E9F1A',       '$2b$12$OEa6HFsrSHlfQattwVmLS.rWEvj6nlIOR2ii2Kmdh3w0AlQ8cPLmC', 2),
+(4, '0106070808', 'Edisson',   'Bravo',   'edisson.bravo@tecnotech.test',     '7C3E9A12B4D6F8', '$2b$12$wTaEx5GSNiwipeSuN41nm.ZIRMmJbuHV5k4Pm1u67.yJQNX2ZGIH6', 2);
 
 -- Cada usuario puede tener una o varias salas (el administrador tiene todas y no necesita filas).
 -- Nadie tiene todas: así se puede demostrar el mensaje "No tiene acceso".
@@ -217,193 +212,25 @@ INSERT INTO acceso_area (id_usuario, id_area, fecha_desde, fecha_hasta) VALUES
 (2, 1, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Christian Criollo -> Sala de Monitoreo
 (2, 2, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Christian Criollo -> Sala de Servidores
 (2, 3, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Christian Criollo -> Sala de Baterías
-(3, 2, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Cristian Marín    -> Sala de Servidores
-(3, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Cristian Marín    -> Sala de Infraestructura
-(4, 3, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Félix Ayavaca     -> Sala de Baterías
-(5, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY);   -- Edisson Bravo     -> Sala de Infraestructura
+(3, 3, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Félix Ayavaca     -> Sala de Baterías
+(4, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY);   -- Edisson Bravo     -> Sala de Infraestructura
+-- ========== 5. USUARIO DE LA APLICACIÓN (mínimo privilegio) ==========
+-- La misma contraseña va en DB_PASS del archivo .env.
+-- La auditoría y las lecturas solo admiten SELECT e INSERT: nadie puede borrar el historial.
+CREATE USER IF NOT EXISTS 'usuariotec'@'localhost' IDENTIFIED BY 'uno234cinco';
+ALTER USER 'usuariotec'@'localhost' IDENTIFIED BY 'uno234cinco';
+GRANT SELECT                         ON tecnotech.rol                  TO 'usuariotec'@'localhost';
+GRANT SELECT                         ON tecnotech.tipo_evento          TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.area                 TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON tecnotech.usuarios             TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.acceso_area          TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON tecnotech.claves               TO 'usuariotec'@'localhost';
+GRANT SELECT, UPDATE                 ON tecnotech.configuracion        TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT                 ON tecnotech.auditoria            TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT                 ON tecnotech.lecturas_ambientales TO 'usuariotec'@'localhost';
+SHOW GRANTS FOR 'usuariotec'@'localhost';
 
--- ========== 5. BASE DE RADIUS (Wi-Fi 802.1X) ==========
--- Tablas del esquema oficial de FreeRADIUS que usa la aplicación. En Rocky Linux importe
--- primero el esquema oficial (/etc/raddb/mods-config/sql/main/mysql/schema.sql); estas
--- sentencias usan IF NOT EXISTS y no lo alteran.
-CREATE DATABASE radius CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE radius;
-
-CREATE TABLE IF NOT EXISTS radcheck (
-  id        INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  username  VARCHAR(64)  NOT NULL DEFAULT '',
-  attribute VARCHAR(64)  NOT NULL DEFAULT '',
-  op        CHAR(2)      NOT NULL DEFAULT '==',
-  value     VARCHAR(253) NOT NULL DEFAULT '',
-  PRIMARY KEY (id),
-  KEY username (username(32))
-);
-
-CREATE TABLE IF NOT EXISTS radreply (
-  id        INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  username  VARCHAR(64)  NOT NULL DEFAULT '',
-  attribute VARCHAR(64)  NOT NULL DEFAULT '',
-  op        CHAR(2)      NOT NULL DEFAULT '=',
-  value     VARCHAR(253) NOT NULL DEFAULT '',
-  PRIMARY KEY (id),
-  KEY username (username(32))
-);
-
-CREATE TABLE IF NOT EXISTS radgroupcheck (
-  id        INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  groupname VARCHAR(64)  NOT NULL DEFAULT '',
-  attribute VARCHAR(64)  NOT NULL DEFAULT '',
-  op        CHAR(2)      NOT NULL DEFAULT '==',
-  value     VARCHAR(253) NOT NULL DEFAULT '',
-  PRIMARY KEY (id),
-  KEY groupname (groupname(32))
-);
-
-CREATE TABLE IF NOT EXISTS radgroupreply (
-  id        INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  groupname VARCHAR(64)  NOT NULL DEFAULT '',
-  attribute VARCHAR(64)  NOT NULL DEFAULT '',
-  op        CHAR(2)      NOT NULL DEFAULT '=',
-  value     VARCHAR(253) NOT NULL DEFAULT '',
-  PRIMARY KEY (id),
-  KEY groupname (groupname(32))
-);
-
-CREATE TABLE IF NOT EXISTS radusergroup (
-  id        INT(11) UNSIGNED NOT NULL AUTO_INCREMENT,
-  username  VARCHAR(64) NOT NULL DEFAULT '',
-  groupname VARCHAR(64) NOT NULL DEFAULT '',
-  priority  INT(11)     NOT NULL DEFAULT 1,
-  PRIMARY KEY (id),
-  KEY username (username(32))
-);
-
-CREATE TABLE IF NOT EXISTS radpostauth (
-  id       INT(11)     NOT NULL AUTO_INCREMENT,
-  username VARCHAR(64) NOT NULL DEFAULT '',
-  pass     VARCHAR(64) NOT NULL DEFAULT '',
-  reply    VARCHAR(32) NOT NULL DEFAULT '',
-  authdate TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
-  class    VARCHAR(64) DEFAULT NULL,
-  PRIMARY KEY (id),
-  KEY username (username),
-  KEY class (class)
-);
-
--- Contabilidad de sesiones Wi-Fi (la llena FreeRADIUS con lo que informa el router)
-CREATE TABLE IF NOT EXISTS radacct (
-  radacctid           BIGINT(21)   NOT NULL AUTO_INCREMENT,
-  acctsessionid       VARCHAR(64)  NOT NULL DEFAULT '',
-  acctuniqueid        VARCHAR(32)  NOT NULL DEFAULT '',
-  username            VARCHAR(64)  NOT NULL DEFAULT '',
-  realm               VARCHAR(64)  DEFAULT '',
-  nasipaddress        VARCHAR(15)  NOT NULL DEFAULT '',
-  nasportid           VARCHAR(32)  DEFAULT NULL,
-  nasporttype         VARCHAR(32)  DEFAULT NULL,
-  acctstarttime       DATETIME     NULL DEFAULT NULL,
-  acctupdatetime      DATETIME     NULL DEFAULT NULL,
-  acctstoptime        DATETIME     NULL DEFAULT NULL,
-  acctinterval        INT(12)      DEFAULT NULL,
-  acctsessiontime     INT(12) UNSIGNED DEFAULT NULL,
-  acctauthentic       VARCHAR(32)  DEFAULT NULL,
-  connectinfo_start   VARCHAR(128) DEFAULT NULL,
-  connectinfo_stop    VARCHAR(128) DEFAULT NULL,
-  acctinputoctets     BIGINT(20)   DEFAULT NULL,
-  acctoutputoctets    BIGINT(20)   DEFAULT NULL,
-  calledstationid     VARCHAR(50)  NOT NULL DEFAULT '',
-  callingstationid    VARCHAR(50)  NOT NULL DEFAULT '',
-  acctterminatecause  VARCHAR(32)  NOT NULL DEFAULT '',
-  servicetype         VARCHAR(32)  DEFAULT NULL,
-  framedprotocol      VARCHAR(32)  DEFAULT NULL,
-  framedipaddress     VARCHAR(15)  NOT NULL DEFAULT '',
-  framedipv6address   VARCHAR(45)  NOT NULL DEFAULT '',
-  framedipv6prefix    VARCHAR(45)  NOT NULL DEFAULT '',
-  framedinterfaceid   VARCHAR(44)  NOT NULL DEFAULT '',
-  delegatedipv6prefix VARCHAR(45)  NOT NULL DEFAULT '',
-  class               VARCHAR(64)  DEFAULT NULL,
-  PRIMARY KEY (radacctid),
-  UNIQUE KEY acctuniqueid (acctuniqueid),
-  KEY username (username),
-  KEY framedipaddress (framedipaddress),
-  KEY acctsessionid (acctsessionid),
-  KEY acctsessiontime (acctsessiontime),
-  KEY acctstarttime (acctstarttime),
-  KEY acctinterval (acctinterval),
-  KEY acctstoptime (acctstoptime),
-  KEY nasipaddress (nasipaddress),
-  KEY class (class)
-);
-
--- Equipos autorizados a consultar a FreeRADIUS (opcional: también se pueden
--- declarar en /etc/raddb/clients.conf)
-CREATE TABLE IF NOT EXISTS nas (
-  id          INT(10)      NOT NULL AUTO_INCREMENT,
-  nasname     VARCHAR(128) NOT NULL,
-  shortname   VARCHAR(32),
-  type        VARCHAR(30)  DEFAULT 'other',
-  ports       INT(5),
-  secret      VARCHAR(60)  DEFAULT 'secret' NOT NULL,
-  server      VARCHAR(64),
-  community   VARCHAR(50),
-  description VARCHAR(200) DEFAULT 'RADIUS Client',
-  PRIMARY KEY (id),
-  KEY nasname (nasname)
-);
-
--- Perfiles: los administradores tienen sesiones Wi-Fi más largas que los usuarios
-INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES
-('administradores', 'Session-Timeout', ':=', '28800'),
-('usuarios',        'Session-Timeout', ':=', '3600');
-
--- Credenciales Wi-Fi: usuario = cédula; contraseña = la misma de la aplicación,
--- guardada como NT-Password (el protocolo MSCHAPv2 no admite bcrypt).
-INSERT INTO radcheck (username, attribute, op, value) VALUES
-('0102030400', 'NT-Password', ':=', 'FBD630C38B8775B2F32CF3DE597C61C4'),
-('0103040507', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031'),
-('0104050604', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031'),
-('0105060701', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031'),
-('0106070808', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031');
-
-INSERT INTO radusergroup (username, groupname, priority) VALUES
-('0102030400', 'administradores', 1),
-('0103040507', 'usuarios', 1),
-('0104050604', 'usuarios', 1),
-('0105060701', 'usuarios', 1),
-('0106070808', 'usuarios', 1);
-
--- ========== 6. USUARIO DE LA APLICACIÓN (mínimo privilegio) ==========
--- Cambie 'Cambiar_Esta_Clave_2026*' por la contraseña real antes de ejecutar.
--- Permisos por tabla: la auditoría y las lecturas solo admiten INSERT y SELECT
--- (nadie puede borrar ni alterar el historial desde la aplicación).
-CREATE USER 'usertech'@'localhost' IDENTIFIED BY 'Cambiar_Esta_Clave_2026*';
-GRANT SELECT                         ON tecnotech.rol                  TO 'usertech'@'localhost';
-GRANT SELECT                         ON tecnotech.tipo_evento          TO 'usertech'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.area                 TO 'usertech'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON tecnotech.usuarios             TO 'usertech'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.acceso_area          TO 'usertech'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON tecnotech.claves               TO 'usertech'@'localhost';
-GRANT SELECT, UPDATE                 ON tecnotech.configuracion        TO 'usertech'@'localhost';
-GRANT SELECT, INSERT                 ON tecnotech.auditoria            TO 'usertech'@'localhost';
-GRANT SELECT, INSERT                 ON tecnotech.lecturas_ambientales TO 'usertech'@'localhost';
--- Sincronización de credenciales Wi-Fi
-GRANT SELECT, INSERT, UPDATE, DELETE ON radius.radcheck                TO 'usertech'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON radius.radusergroup            TO 'usertech'@'localhost';
-GRANT SELECT                         ON radius.radpostauth             TO 'usertech'@'localhost';
-SHOW GRANTS FOR 'usertech'@'localhost';
-
--- ========== 7. USUARIO DE FREERADIUS (solo en el servidor Rocky Linux) ==========
--- Descomente y cambie la contraseña; la misma va en /etc/raddb/mods-available/sql.
--- CREATE USER 'radius_srv'@'localhost' IDENTIFIED BY 'Cambiar_Clave_Radius_2026*';
--- GRANT SELECT ON radius.radcheck      TO 'radius_srv'@'localhost';
--- GRANT SELECT ON radius.radreply      TO 'radius_srv'@'localhost';
--- GRANT SELECT ON radius.radgroupcheck TO 'radius_srv'@'localhost';
--- GRANT SELECT ON radius.radgroupreply TO 'radius_srv'@'localhost';
--- GRANT SELECT ON radius.radusergroup  TO 'radius_srv'@'localhost';
--- GRANT SELECT, INSERT, UPDATE ON radius.radacct     TO 'radius_srv'@'localhost';
--- GRANT SELECT, INSERT         ON radius.radpostauth TO 'radius_srv'@'localhost';
--- GRANT SELECT                 ON radius.nas         TO 'radius_srv'@'localhost';
-
--- ========== 8. CONSULTAS ÚTILES ==========
+-- ========== 6. CONSULTAS ÚTILES ==========
 -- Estado de las claves del administrador (calculado, sin columna de estado):
 -- SELECT c.id_clave, u.nombre_usuario, c.clave, c.fecha_inicio, c.fecha_fin,
 --        CASE WHEN c.usada_en IS NOT NULL THEN 'Usada'

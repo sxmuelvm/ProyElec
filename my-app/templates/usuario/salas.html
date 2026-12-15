@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono %}
+{% block titulo %}{{ 'Ingresar a sala' if es_admin else 'Salas' }}{% endblock %}
+{% block contenido %}
+<h1 class="sr">{{ 'Ingresar a sala' if es_admin else 'Salas' }}</h1>
+
+{% with sin_acceso = get_flashed_messages(category_filter=['sin_acceso']) %}
+{% if sin_acceso %}
+<dialog class="modal" open data-modal aria-labelledby="modal-titulo" aria-describedby="modal-texto">
+  <span class="modal__icono">{{ icono('candado') }}</span>
+  <h2 class="modal__titulo" id="modal-titulo">No tiene acceso</h2>
+  <p class="modal__texto" id="modal-texto">No tiene permiso para ingresar a la {{ sin_acceso[0] }}. Si lo necesita, solicítelo al administrador.</p>
+  <form method="dialog">
+    <button class="boton boton--ancho" type="submit" autofocus>Entendido</button>
+  </form>
+</dialog>
+{% endif %}
+{% endwith %}
+
+<div class="salas">
+  {% for s in salas %}
+  <article class="sala">
+    {% if s.foto %}
+      <img class="sala__foto" src="{{ url_for('static', filename=s.foto, v=s.foto_v) }}" alt="" width="480" height="360" loading="lazy">
+    {% else %}
+      <div class="sala__foto sala__foto--vacia">{{ icono('imagen') }}</div>
+    {% endif %}
+    <div class="sala__cuerpo">
+      <h2 class="sala__nombre">{{ s.nombre_area }}</h2>
+      <p class="sala__descripcion">{{ s.descripcion_area or '' }}{% if s.ubicacion_area %} · {{ s.ubicacion_area }}{% endif %}</p>
+    </div>
+    <div class="sala__pie">
+      <a class="boton" href="{{ url_for('usuario.acceso', id_area=s.id_area) }}">Ingresar</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

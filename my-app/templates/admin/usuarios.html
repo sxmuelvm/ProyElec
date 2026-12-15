@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono, error_campo, invalido %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+{% set editando = usuario is not none %}
+{% set mostrar_formulario = editando or nuevo or errores %}
+{% set v = datos or {} %}
+{% macro valor(campo_datos, campo_bd) -%}
+{{ v.get(campo_datos, '') if datos else (usuario[campo_bd] if editando else '') }}
+{%- endmacro %}
+<div class="encabezado">
+  <div>
+    <h1>Usuarios</h1>
+    <p>Personal registrado, su código de tarjeta y su rol.</p>
+  </div>
+  {% if not mostrar_formulario %}<a class="boton" href="{{ url_for('admin.usuarios', nuevo=1) }}">Nuevo usuario</a>{% endif %}
+</div>
+
+<div class="rejilla{{ ' rejilla--formulario' if mostrar_formulario }}">
+  <section class="panel">
+    <div class="panel__cabecera">
+      <form class="buscador" method="get" action="{{ url_for('admin.usuarios') }}" role="search">
+        <label class="sr" for="q">Buscar por cédula o nombre</label>
+        <input class="entrada" id="q" name="q" value="{{ q }}" maxlength="60" placeholder="Cédula (10 dígitos) o nombre" data-filtro="busqueda">
+        <button class="boton boton--secundario" type="submit">{{ icono('buscar') }}<span class="sr">Buscar</span></button>
+      </form>
+    </div>
+    {% if aviso %}<div class="panel__cuerpo"><div class="aviso aviso--info">{{ aviso }}</div></div>{% endif %}
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Cédula</th><th scope="col">Tarjeta</th><th scope="col">Rol</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
+        <tbody>
+        {% for u in usuarios %}
+          <tr>
+            <td><strong>{{ u.nombre_usuario }} {{ u.apellido_usuario }}</strong><span class="tabla__sub">{{ u.correo }}</span></td>
+            <td class="mono">{{ u.cedula }}</td>
+            <td class="mono">{{ u.codigo_tarjeta }}</td>
+            <td>{{ 'Administrador' if u.id_rol == 1 else 'Usuario' }}</td>
+            <td>
+              <div class="acciones">
+                <a class="boton boton--secundario boton--chico" href="{{ url_for('admin.usuarios', editar=u.id_usuario) }}">Editar</a>
+                {% if u.id_usuario != sesion_id %}
+                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? También se borran sus accesos y claves.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="tabla__vacio">{{ 'No se encontraron usuarios con esa búsqueda.' if q else 'Aún no hay usuarios.' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if mostrar_formulario %}
+  <section class="panel">
+    <div class="panel__cabecera"><h2>{{ 'Editar usuario' if editando else 'Nuevo usuario' }}</h2></div>
+    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.guardar_usuario') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if editando %}<input type="hidden" name="id_usuario" value="{{ usuario.id_usuario }}">{% endif %}
+      {% if errores.general %}<div class="aviso aviso--error">{{ errores.general }}</div>{% endif %}
+      <div class="campo">
+        <label for="cedula">Cédula</label>
+        <input class="entrada mono" id="cedula" name="cedula" inputmode="numeric" maxlength="10" pattern="\d{10}" required
+               value="{{ valor('cedula', 'cedula') }}" data-filtro="digitos"{{ invalido(errores, 'cedula') }}>
+        {{ error_campo(errores, 'cedula') }}
+      </div>
+      <div class="formulario__fila formulario__fila--2">
+        <div class="campo">
+          <label for="nombre_usuario">Nombre</label>
+          <input class="entrada" id="nombre_usuario" name="nombre_usuario" maxlength="50" required autocomplete="off"
+                 value="{{ valor('nombre', 'nombre_usuario') }}" data-filtro="letras"{{ invalido(errores, 'nombre_usuario') }}>
+          {{ error_campo(errores, 'nombre_usuario') }}
+        </div>
+        <div class="campo">
+          <label for="apellido_usuario">Apellido</label>
+          <input class="entrada" id="apellido_usuario" name="apellido_usuario" maxlength="50" required autocomplete="off"
+                 value="{{ valor('apellido', 'apellido_usuario') }}" data-filtro="letras"{{ invalido(errores, 'apellido_usuario') }}>
+          {{ error_campo(errores, 'apellido_usuario') }}
+        </div>
+      </div>
+      <div class="campo">
+        <label for="correo">Correo</label>
+        <input class="entrada" id="correo" name="correo" type="email" maxlength="100" required autocomplete="off"
+               value="{{ valor('correo', 'correo') }}"{{ invalido(errores, 'correo') }}>
+        {{ error_campo(errores, 'correo') }}
+      </div>
+      <div class="campo">
+        <label for="codigo_tarjeta">Código de tarjeta</label>
+        <input class="entrada entrada--mono" id="codigo_tarjeta" name="codigo_tarjeta" maxlength="{{ longitudes_tarjeta | max }}" required autocomplete="off"
+               value="{{ valor('tarjeta', 'codigo_tarjeta') }}" data-filtro="hex"{{ invalido(errores, 'codigo_tarjeta') }}>
+        <span class="campo__ayuda">{{ longitudes_tarjeta | join(' o ') }} caracteres hexadecimales (0-9, A-F).</span>
+        {{ error_campo(errores, 'codigo_tarjeta') }}
+      </div>
+      <div class="campo">
+        <label for="id_rol">Rol</label>
+        {% set rol_actual = (v.get('id_rol', '2') | string) if datos else ((usuario.id_rol | string) if editando else '2') %}
+        <select class="selector" id="id_rol" name="id_rol"{{ invalido(errores, 'id_rol') }}>
+          <option value="2"{{ ' selected' if rol_actual == '2' }}>Usuario</option>
+          <option value="1"{{ ' selected' if rol_actual == '1' }}>Administrador</option>
+        </select>
+        {{ error_campo(errores, 'id_rol') }}
+      </div>
+      <div class="campo">
+        <label for="password">{{ 'Nueva contraseña' if editando else 'Contraseña' }}</label>
+        <input class="entrada" id="password" name="password" type="password" maxlength="64" autocomplete="new-password"{{ ' required' if not editando }}{{ invalido(errores, 'password') }}>
+        <span class="campo__ayuda">{{ 'Déjela vacía para mantener la actual. ' if editando }}8 a 64 caracteres, con mayúscula, minúscula, número y símbolo; sin espacios.</span>
+        {{ error_campo(errores, 'password') }}
+      </div>
+      <div class="acciones">
+        <button class="boton" type="submit">{{ 'Guardar cambios' if editando else 'Crear usuario' }}</button>
+        <a class="boton boton--secundario" href="{{ url_for('admin.usuarios') }}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

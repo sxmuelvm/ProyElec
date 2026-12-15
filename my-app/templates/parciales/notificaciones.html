@@ -1,0 +1,16 @@
+{% from "parciales/iconos.html" import icono %}
+<div class="notificaciones" data-notificaciones data-rol="{{ 'admin' if es_admin else 'usuario' }}"
+     data-url="{{ url_for('api.notificaciones') }}"
+     data-generar="{{ url_for('admin.generar_clave') if es_admin else '' }}">
+  <button class="boton-icono" type="button" aria-expanded="false" aria-controls="panel-notificaciones" data-notificaciones-boton>
+    {{ icono('campana') }}
+    <span class="sr">Notificaciones</span>
+    <span class="notificaciones__contador oculto" data-notificaciones-contador></span>
+  </button>
+  <div class="notificaciones__panel oculto" id="panel-notificaciones" data-notificaciones-panel>
+    <div class="notificaciones__titulo">Notificaciones</div>
+    <div data-notificaciones-lista aria-live="polite">
+      <p class="notificaciones__vacio">Cargando…</p>
+    </div>
+  </div>
+</div>

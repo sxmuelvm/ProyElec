@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono, error_campo, invalido %}
+{% block titulo %}Salas{% endblock %}
+{% block contenido %}
+{% set v = datos or {} %}
+{% set editando = sala is not none %}
+{% set mostrar_formulario = editando or nuevo or errores %}
+<div class="encabezado">
+  <div>
+    <h1>Salas</h1>
+    <p>Áreas del data center a las que se controla el ingreso.</p>
+  </div>
+  {% if not mostrar_formulario %}<a class="boton" href="{{ url_for('admin.salas', nuevo=1) }}">Nueva sala</a>{% endif %}
+</div>
+
+<div class="rejilla{{ ' rejilla--formulario' if mostrar_formulario }}">
+  <section class="panel">
+    <div class="panel__cabecera"><h2>{{ salas | length }} salas registradas</h2></div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Sala</th><th scope="col">Ubicación</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
+        <tbody>
+        {% for s in salas %}
+          <tr>
+            <td>
+              <div class="ficha">
+                {% if s.foto %}
+                  <img class="miniatura" src="{{ url_for('static', filename=s.foto, v=s.foto_v) }}" alt="" width="64" height="48" loading="lazy">
+                {% else %}
+                  <span class="miniatura miniatura--vacia">{{ icono('imagen') }}</span>
+                {% endif %}
+                <div>
+                  <strong>{{ s.nombre_area }}</strong>
+                  <span class="tabla__sub">{{ s.descripcion_area or '—' }}</span>
+                </div>
+              </div>
+            </td>
+            <td>{{ s.ubicacion_area or '—' }}</td>
+            <td>
+              <div class="acciones">
+                <a class="boton boton--secundario boton--chico" href="{{ url_for('admin.salas', editar=s.id_area) }}">Editar</a>
+                <form method="post" action="{{ url_for('admin.eliminar_sala', id_area=s.id_area) }}" data-confirmar="¿Eliminar la {{ s.nombre_area }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="tabla__vacio">Aún no hay salas registradas.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if mostrar_formulario %}
+  <section class="panel">
+    <div class="panel__cabecera"><h2>{{ 'Editar sala' if editando else 'Nueva sala' }}</h2></div>
+    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.guardar_sala') }}" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if editando %}<input type="hidden" name="id_area" value="{{ sala.id_area }}">{% endif %}
+      {% if errores.general %}<div class="aviso aviso--error">{{ errores.general }}</div>{% endif %}
+      <div class="campo">
+        <label for="nombre_area">Nombre</label>
+        <input class="entrada" id="nombre_area" name="nombre_area" maxlength="50" required
+               value="{{ v.nombre if datos else (sala.nombre_area if editando else '') }}"{{ invalido(errores, 'nombre_area') }}>
+        {{ error_campo(errores, 'nombre_area') }}
+      </div>
+      <div class="campo">
+        <label for="descripcion_area">Descripción</label>
+        <input class="entrada" id="descripcion_area" name="descripcion_area" maxlength="150"
+               value="{{ v.descripcion if datos else (sala.descripcion_area or '' if editando else '') }}">
+      </div>
+      <div class="campo">
+        <label for="ubicacion_area">Ubicación</label>
+        <input class="entrada" id="ubicacion_area" name="ubicacion_area" maxlength="100" placeholder="Ej.: Piso 2"
+               value="{{ v.ubicacion if datos else (sala.ubicacion_area or '' if editando else '') }}">
+      </div>
+      <div class="campo">
+        {% set tiene_foto = editando and sala.foto %}
+        <label for="foto">Foto</label>
+        {% if tiene_foto %}
+        <img class="foto-actual" src="{{ url_for('static', filename=sala.foto, v=sala.foto_v) }}" alt="Foto actual de la {{ sala.nombre_area }}" width="320" height="240">
+        {% endif %}
+        <input class="entrada" id="foto" name="foto" type="file" accept="image/png,image/jpeg"{{ '' if tiene_foto else ' required' }}{{ invalido(errores, 'foto') }}>
+        <span class="campo__ayuda">{{ 'Para cambiarla, seleccione otra imagen. ' if tiene_foto }}PNG o JPG, máximo 2 MB. Formato horizontal recomendado (4:3) para una mejor visualización.</span>
+        {{ error_campo(errores, 'foto') }}
+      </div>
+      <div class="acciones">
+        <button class="boton" type="submit">{{ 'Guardar cambios' if editando else 'Crear sala' }}</button>
+        <a class="boton boton--secundario" href="{{ url_for('admin.salas') }}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

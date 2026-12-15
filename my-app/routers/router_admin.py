@@ -1,0 +1,159 @@
+"""Rutas: panel del administrador (salas, usuarios, accesos, claves y auditoría)."""
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+
+import config
+from controllers import (acceso_controller, area_controller, clave_controller,
+                         usuario_controller)
+from models import auditoria_model, clave_model
+from seguridad.decoradores import rol_requerido
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+EVENTOS = ["LOGIN_OK", "LOGIN_FALLIDO", "LOGOUT", "CLAVE_GENERADA", "SOLICITUD_CLAVE",
+           "ACCESO_CONCEDIDO", "SIN_ACCESO", "TARJETA_INVALIDA", "CLAVE_INCORRECTA",
+           "CLAVE_EXPIRADA", "CLAVE_BLOQUEADA"]
+
+
+# ---------------- Salas ----------------
+@bp.get("/salas")
+@rol_requerido("admin")
+def salas():
+    editar = request.args.get("editar", type=int)
+    sala = area_controller.obtener(editar) if editar else None
+    if editar and sala is None:
+        abort(404)
+    return render_template("admin/salas.html", salas=area_controller.listar(),
+                           sala=sala, nuevo=request.args.get("nuevo") == "1",
+                           datos=None, errores={})
+
+
+@bp.post("/salas/guardar")
+@rol_requerido("admin")
+def guardar_sala():
+    id_area = request.form.get("id_area", type=int)
+    errores, datos = area_controller.guardar(request.form, request.files.get("foto"), id_area)
+    if errores:
+        sala = area_controller.obtener(id_area) if id_area else None
+        return render_template("admin/salas.html", salas=area_controller.listar(), sala=sala,
+                               nuevo=id_area is None, datos=datos, errores=errores), 422
+    flash("Sala actualizada." if id_area else "Sala creada.", "exito")
+    return redirect(url_for("admin.salas"))
+
+
+@bp.post("/salas/<int:id_area>/eliminar")
+@rol_requerido("admin")
+def eliminar_sala(id_area):
+    error = area_controller.eliminar(id_area)
+    flash(error or "Sala eliminada.", "error" if error else "exito")
+    return redirect(url_for("admin.salas"))
+
+
+# ---------------- Usuarios ----------------
+@bp.get("/usuarios")
+@rol_requerido("admin")
+def usuarios():
+    q = (request.args.get("q") or "").strip()
+    editar = request.args.get("editar", type=int)
+    usuario = usuario_controller.obtener(editar) if editar else None
+    if editar and usuario is None:
+        abort(404)
+    if q:
+        lista, aviso = usuario_controller.buscar(q)
+    else:
+        lista, aviso = usuario_controller.listar(), ""
+    return render_template("admin/usuarios.html", usuarios=lista, q=q, aviso=aviso,
+                           usuario=usuario, nuevo=request.args.get("nuevo") == "1",
+                           datos=None, errores={})
+
+
+@bp.post("/usuarios/guardar")
+@rol_requerido("admin")
+def guardar_usuario():
+    id_usuario = request.form.get("id_usuario", type=int)
+    errores, datos = usuario_controller.guardar(request.form, id_usuario)
+    if errores:
+        usuario = usuario_controller.obtener(id_usuario) if id_usuario else None
+        return render_template("admin/usuarios.html", usuarios=usuario_controller.listar(), q="",
+                               aviso="", usuario=usuario, nuevo=id_usuario is None,
+                               datos=datos, errores=errores), 422
+    if id_usuario == session["id_usuario"]:
+        session["nombre"] = f'{datos["nombre"]} {datos["apellido"]}'
+    flash("Usuario actualizado." if id_usuario else "Usuario creado.", "exito")
+    return redirect(url_for("admin.usuarios"))
+
+
+@bp.post("/usuarios/<int:id_usuario>/eliminar")
+@rol_requerido("admin")
+def eliminar_usuario(id_usuario):
+    error = usuario_controller.eliminar(id_usuario, session["id_usuario"])
+    flash(error or "Usuario eliminado.", "error" if error else "exito")
+    return redirect(url_for("admin.usuarios"))
+
+
+# ---------------- Accesos ----------------
+@bp.get("/accesos")
+@rol_requerido("admin")
+def accesos():
+    return _pantalla_accesos(None, {}, nuevo=request.args.get("nuevo") == "1")
+
+
+def _pantalla_accesos(datos, errores, estado=200, nuevo=True):
+    usuarios = [u for u in usuario_controller.listar() if u["id_rol"] == 2]
+    return render_template("admin/accesos.html", accesos=acceso_controller.listar(),
+                           usuarios=usuarios, salas=area_controller.listar(),
+                           nuevo=nuevo, datos=datos, errores=errores), estado
+
+
+@bp.post("/accesos/asignar")
+@rol_requerido("admin")
+def asignar_acceso():
+    errores, datos = acceso_controller.asignar(request.form)
+    if errores:
+        return _pantalla_accesos(datos, errores, 422)
+    flash("Acceso guardado. Si el usuario ya tenía esa sala, se actualizaron sus fechas.", "exito")
+    return redirect(url_for("admin.accesos"))
+
+
+@bp.post("/accesos/<int:id_acceso>/eliminar")
+@rol_requerido("admin")
+def eliminar_acceso(id_acceso):
+    error = acceso_controller.eliminar(id_acceso)
+    flash(error or "Acceso eliminado.", "error" if error else "exito")
+    return redirect(url_for("admin.accesos"))
+
+
+# ---------------- Generar clave ----------------
+@bp.get("/generar-clave")
+@rol_requerido("admin")
+def generar_clave():
+    q = (request.args.get("q") or "").strip()
+    resultados, aviso = usuario_controller.buscar(q) if q else ([], "")
+    elegido = request.args.get("id", type=int)
+    usuario = usuario_controller.obtener(elegido) if elegido else None
+    salas_usuario = acceso_controller.salas_de(elegido) if usuario else []
+    estado = clave_controller.estado_clave(elegido) if usuario else None
+    return render_template("admin/generar_clave.html", q=q, resultados=resultados, aviso=aviso,
+                           usuario=usuario, salas_usuario=salas_usuario, estado=estado,
+                           solicitudes=auditoria_model.solicitudes_pendientes(),
+                           recientes=clave_model.recientes(10))
+
+
+@bp.post("/generar-clave/<int:id_usuario>")
+@rol_requerido("admin")
+def crear_clave(id_usuario):
+    if clave_controller.generar(id_usuario) is None:
+        abort(404)
+    minutos = config.VIGENCIA_CLAVE_MIN
+    flash(f"Clave generada. Es válida por {minutos} minuto{'' if minutos == 1 else 's'} y un solo uso.", "exito")
+    return redirect(url_for("admin.generar_clave", id=id_usuario))
+
+
+# ---------------- Auditoría ----------------
+@bp.get("/auditoria")
+@rol_requerido("admin")
+def auditoria():
+    evento = request.args.get("evento", "")
+    evento = evento if evento in EVENTOS else ""
+    q = (request.args.get("q") or "").strip()[:40]
+    return render_template("admin/auditoria.html", registros=auditoria_model.listar(evento, q),
+                           eventos=EVENTOS, evento=evento, q=q)

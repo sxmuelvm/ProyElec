@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión{% endblock %}
+{% block cuerpo %}
+<div class="login">
+  <section class="login__marca">
+    <img src="{{ url_for('static', filename='img/logo/logo.png') }}" alt="TecnoTech Ecuador" width="200" height="67">
+    <p class="login__lema">Control de acceso a las salas del Data Center de Monitoreo y Producción.</p>
+    <p class="login__pie">Acceso exclusivo para personal autorizado.</p>
+  </section>
+  <main class="login__formulario">
+    <div class="login__caja">
+      <div>
+        <h1>Iniciar sesión</h1>
+        <p>Ingrese con su cédula y contraseña.</p>
+      </div>
+      {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% for categoria, mensaje in mensajes %}
+        <div class="aviso aviso--{{ 'exito' if categoria == 'exito' else 'error' }}" role="status">{{ mensaje }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% if error %}<div class="aviso aviso--error" role="alert">{{ error }}</div>{% endif %}
+      <form class="formulario" method="post" action="{{ url_for('auth.login') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="campo">
+          <label for="cedula">Cédula</label>
+          <input class="entrada" id="cedula" name="cedula" type="text" inputmode="numeric" maxlength="10"
+                 pattern="\d{10}" autocomplete="username" required autofocus value="{{ cedula }}" data-filtro="digitos">
+        </div>
+        <div class="campo">
+          <label for="password">Contraseña</label>
+          <input class="entrada" id="password" name="password" type="password" maxlength="64"
+                 autocomplete="current-password" required>
+        </div>
+        <button class="boton boton--ancho" type="submit">Iniciar sesión</button>
+      </form>
+    </div>
+  </main>
+</div>
+{% endblock %}

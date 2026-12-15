@@ -1,0 +1,31 @@
+{# Iconos de línea en SVG (sin librerías externas) #}
+{% macro icono(nombre) -%}
+<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+{%- if nombre == 'salas' -%}<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/>
+{%- elif nombre == 'usuarios' -%}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/>
+{%- elif nombre == 'accesos' -%}<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>
+{%- elif nombre == 'clave' -%}<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>
+{%- elif nombre == 'auditoria' -%}<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>
+{%- elif nombre == 'puerta' -%}<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12h.01"/>
+{%- elif nombre == 'salir' -%}<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>
+{%- elif nombre == 'campana' -%}<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>
+{%- elif nombre == 'menu' -%}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif nombre == 'volver' -%}<path d="M15 18l-6-6 6-6"/>
+{%- elif nombre == 'candado' -%}<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+{%- elif nombre == 'imagen' -%}<rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 8"/>
+{%- elif nombre == 'buscar' -%}<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro avatar(nombre, grande=false) -%}
+<span class="avatar{{ ' avatar--grande' if grande }}" aria-hidden="true">{{ nombre[:1] | upper }}</span>
+{%- endmacro %}
+
+{% macro error_campo(errores, campo) -%}
+{%- if errores.get(campo) -%}<span class="campo__error" id="error-{{ campo }}">{{ errores[campo] }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro invalido(errores, campo) -%}
+{%- if errores.get(campo) %} aria-invalid="true" aria-describedby="error-{{ campo }}"{% endif -%}
+{%- endmacro %}

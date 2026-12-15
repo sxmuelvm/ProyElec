@@ -1,0 +1,75 @@
+{% from "parciales/iconos.html" import icono, avatar %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#14252B">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block titulo %}{% endblock %} · TecnoTech Ecuador</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body>
+{% block cuerpo %}
+{% set ruta = request.endpoint or '' %}
+<div class="app">
+  <aside class="menu" id="menu" aria-label="Menú principal">
+    <div class="menu__logo">
+      <a href="{{ url_for('auth.inicio') }}"><img src="{{ url_for('static', filename='img/logo/logo.png') }}" alt="TecnoTech Ecuador" width="168" height="56"></a>
+    </div>
+    <nav class="menu__nav">
+      {% if es_admin %}
+        <span class="menu__titulo">Administración</span>
+        {% for endpoint, texto, ic in [('admin.salas', 'Salas', 'salas'), ('admin.usuarios', 'Usuarios', 'usuarios'), ('admin.accesos', 'Accesos', 'accesos'), ('admin.generar_clave', 'Generar clave', 'clave'), ('admin.auditoria', 'Auditoría', 'auditoria')] %}
+        <a class="menu__enlace{{ ' menu__enlace--activo' if ruta == endpoint }}" href="{{ url_for(endpoint) }}"{% if ruta == endpoint %} aria-current="page"{% endif %}>{{ icono(ic) }}{{ texto }}</a>
+        {% endfor %}
+        <span class="menu__titulo">Ingreso</span>
+      {% endif %}
+      <a class="menu__enlace{{ ' menu__enlace--activo' if ruta in ('usuario.salas', 'usuario.acceso') }}" href="{{ url_for('usuario.salas') }}"{% if ruta == 'usuario.salas' %} aria-current="page"{% endif %}>{{ icono('puerta') }}{{ 'Ingresar a sala' if es_admin else 'Salas' }}</a>
+    </nav>
+    <div class="menu__pie">
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="menu__enlace menu__salir" type="submit">{{ icono('salir') }}Cerrar sesión</button>
+      </form>
+    </div>
+  </aside>
+  <div class="velo oculto" data-velo></div>
+
+  <div class="app__principal">
+    <header class="barra">
+      <button class="boton-icono barra__menu" type="button" aria-controls="menu" aria-expanded="false" data-menu-boton>
+        {{ icono('menu') }}<span class="sr">Abrir menú</span>
+      </button>
+      <span class="barra__titulo">{% block titulo_barra %}{{ self.titulo() }}{% endblock %}</span>
+      {% if not es_admin %}
+      <button class="boton boton--secundario boton--chico barra__pedir" type="button" disabled
+              data-pedir-clave data-url="{{ url_for('api.solicitar_clave') }}" aria-label="Pedir nueva clave" title="Comprobando su clave…">
+        {{ icono('clave') }}<span class="barra__pedir-texto">Pedir nueva clave</span>
+      </button>
+      {% endif %}
+      {% include "parciales/notificaciones.html" %}
+      <span class="barra__usuario">{{ sesion_nombre }}</span>
+    </header>
+
+    <main class="contenido" id="contenido">
+      {% with mensajes = get_flashed_messages(with_categories=true, category_filter=['exito', 'error']) %}
+        {% if mensajes %}
+        <div class="avisos" role="status">
+          {% for categoria, mensaje in mensajes %}
+          <div class="aviso aviso--{{ 'exito' if categoria == 'exito' else 'error' }}">{{ mensaje }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+<script src="{{ url_for('static', filename='js/validaciones.js') }}" defer></script>
+{% if sesion_id %}<script src="{{ url_for('static', filename='js/notificaciones.js') }}" defer></script>{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

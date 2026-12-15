@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import error_campo, invalido %}
+{% block titulo %}Accesos{% endblock %}
+{% block contenido %}
+{% set v = datos or {} %}
+{% set mostrar_formulario = nuevo or errores %}
+<div class="encabezado">
+  <div>
+    <h1>Accesos</h1>
+    <p>Salas asignadas a cada usuario y el periodo en que puede ingresar a cada una. Los administradores tienen todas las salas.</p>
+  </div>
+  {% if not mostrar_formulario %}<a class="boton" href="{{ url_for('admin.accesos', nuevo=1) }}">Nuevo acceso</a>{% endif %}
+</div>
+
+<div class="rejilla{{ ' rejilla--formulario' if mostrar_formulario }}">
+  <section class="panel">
+    <div class="panel__cabecera"><h2>{{ accesos | length }} accesos asignados</h2></div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Sala</th><th scope="col">Desde</th><th scope="col">Hasta</th><th scope="col">Estado</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
+        <tbody>
+        {% for a in accesos %}
+          <tr>
+            <td><strong>{{ a.nombre_usuario }} {{ a.apellido_usuario }}</strong><span class="tabla__sub mono">{{ a.cedula }}</span></td>
+            <td>{{ a.nombre_area }}</td>
+            <td>{{ a.fecha_desde.strftime('%d/%m/%Y') }}</td>
+            <td>{{ a.fecha_hasta.strftime('%d/%m/%Y') }}</td>
+            <td><span class="insignia insignia--{{ a.estado | lower }}">{{ a.estado }}</span></td>
+            <td>
+              <form method="post" action="{{ url_for('admin.eliminar_acceso', id_acceso=a.id_acceso_area) }}" data-confirmar="¿Quitar el acceso de {{ a.nombre_usuario }} a la {{ a.nombre_area }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="boton boton--peligro boton--chico" type="submit">Quitar</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="tabla__vacio">Aún no hay accesos asignados.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if mostrar_formulario %}
+  <section class="panel">
+    <div class="panel__cabecera"><h2>Nuevo acceso</h2></div>
+    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.asignar_acceso') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="campo">
+        <label for="id_usuario">Usuario</label>
+        <select class="selector" id="id_usuario" name="id_usuario" required{{ invalido(errores, 'id_usuario') }}>
+          <option value="">Seleccione…</option>
+          {% for u in usuarios %}
+          <option value="{{ u.id_usuario }}"{{ ' selected' if v.get('id_usuario') == u.id_usuario | string }}>{{ u.apellido_usuario }} {{ u.nombre_usuario }} · {{ u.cedula }}</option>
+          {% endfor %}
+        </select>
+        {{ error_campo(errores, 'id_usuario') }}
+      </div>
+      <div class="campo">
+        <label for="id_area">Sala</label>
+        <select class="selector" id="id_area" name="id_area" required{{ invalido(errores, 'id_area') }}>
+          <option value="">Seleccione…</option>
+          {% for s in salas %}
+          <option value="{{ s.id_area }}"{{ ' selected' if v.get('id_area') == s.id_area | string }}>{{ s.nombre_area }}</option>
+          {% endfor %}
+        </select>
+        {{ error_campo(errores, 'id_area') }}
+      </div>
+      <div class="formulario__fila formulario__fila--2">
+        <div class="campo">
+          <label for="fecha_desde">Desde</label>
+          <input class="entrada" id="fecha_desde" name="fecha_desde" type="date" required value="{{ v.get('fecha_desde', '') }}"{{ invalido(errores, 'fecha_desde') }}>
+          {{ error_campo(errores, 'fecha_desde') }}
+        </div>
+        <div class="campo">
+          <label for="fecha_hasta">Hasta</label>
+          <input class="entrada" id="fecha_hasta" name="fecha_hasta" type="date" required value="{{ v.get('fecha_hasta', '') }}"{{ invalido(errores, 'fecha_hasta') }}>
+          {{ error_campo(errores, 'fecha_hasta') }}
+        </div>
+      </div>
+      <div class="acciones">
+        <button class="boton" type="submit">Guardar acceso</button>
+        <a class="boton boton--secundario" href="{{ url_for('admin.accesos') }}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

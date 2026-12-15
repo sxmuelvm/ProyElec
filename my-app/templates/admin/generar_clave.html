@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "parciales/iconos.html" import icono, avatar %}
+{% block titulo %}Generar clave{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Generar clave</h1>
+    <p>Código de 4 dígitos, válido por {{ vigencia_clave_min }} minuto{{ '' if vigencia_clave_min == 1 else 's' }} y un solo uso, para cualquier sala a la que el usuario tenga acceso.</p>
+  </div>
+</div>
+
+<div class="rejilla rejilla--clave">
+  <div class="rejilla">
+    <section class="panel">
+      <div class="panel__cabecera">
+        <form class="buscador" method="get" action="{{ url_for('admin.generar_clave') }}" role="search">
+          <label class="sr" for="q">Buscar usuario por cédula o nombre</label>
+          <div class="autocompletar" data-autocompletar data-url="{{ url_for('api.buscar_usuarios') }}" data-destino="{{ url_for('admin.generar_clave') }}">
+            <input class="entrada" id="q" name="q" value="{{ q }}" maxlength="60" placeholder="Cédula o nombre" data-filtro="busqueda" autofocus
+                   autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugerencias-usuarios">
+            <ul class="autocompletar__lista oculto" id="sugerencias-usuarios" role="listbox" aria-label="Usuarios encontrados"></ul>
+          </div>
+          <button class="boton boton--secundario" type="submit">{{ icono('buscar') }}<span class="sr">Buscar</span></button>
+        </form>
+      </div>
+      {% if aviso %}
+        <div class="panel__cuerpo"><div class="aviso aviso--info">{{ aviso }}</div></div>
+      {% elif q and not resultados %}
+        <p class="panel__cuerpo panel__nota">No se encontraron usuarios.</p>
+      {% elif resultados %}
+        <ul class="lista">
+          {% for r in resultados %}
+          <li><a class="lista__item{{ ' lista__item--activo' if usuario and usuario.id_usuario == r.id_usuario }}" href="{{ url_for('admin.generar_clave', q=q, id=r.id_usuario) }}">
+            <span><strong>{{ r.nombre_usuario }} {{ r.apellido_usuario }}</strong><span class="tabla__sub mono">{{ r.cedula }}</span></span>
+            <span class="panel__nota">{{ 'Admin' if r.id_rol == 1 else '' }}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="panel__cuerpo panel__nota">Busque por cédula (10 dígitos, exacta) o por nombre (mínimo 3 letras, en cualquier orden).</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel__cabecera"><h2>Solicitudes pendientes</h2></div>
+      {% if solicitudes %}
+      <ul class="lista">
+        {% for s in solicitudes %}
+        <li><a class="lista__item" href="{{ url_for('admin.generar_clave', id=s.id_usuario) }}">
+          <span><strong>{{ s.nombre_usuario }} {{ s.apellido_usuario }}</strong><span class="tabla__sub">Pidió una clave nueva</span></span>
+          <span class="panel__nota">{{ s.fecha.strftime('%H:%M') }}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="panel__cuerpo panel__nota">No hay solicitudes pendientes.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="rejilla">
+    <section class="panel">
+      {% if usuario %}
+      <div class="panel__cuerpo formulario">
+        <div class="ficha">
+          {{ avatar(usuario.nombre_usuario, grande=true) }}
+          <div>
+            <p class="ficha__nombre">{{ usuario.nombre_usuario }} {{ usuario.apellido_usuario }}</p>
+            <p class="ficha__dato mono">{{ usuario.cedula }}</p>
+            <p class="ficha__dato">
+              {% if usuario.id_rol == 1 %}Administrador · todas las salas
+              {% elif salas_usuario %}{% for s in salas_usuario %}{{ s.nombre_area }}{% if s.estado != 'Vigente' %} ({{ s.estado | lower }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}
+              {% else %}Sin salas asignadas{% endif %}
+            </p>
+          </div>
+        </div>
+
+        {% if estado %}
+        <div class="clave{{ ' clave--inactiva' if estado.estado != 'Vigente' }}" data-clave-admin>
+          <span class="panel__nota">Última clave</span>
+          <span class="clave__valor">{{ estado.clave }}</span>
+          <div class="clave__datos">
+            <span>Inicio {{ estado.fecha_inicio.strftime('%H:%M:%S') }}</span>
+            <span>Fin {{ estado.fecha_fin.strftime('%H:%M:%S') }}</span>
+            <span class="insignia insignia--{{ estado.estado | lower }}" data-cuenta-estado>{{ estado.estado }}</span>
+            {% if estado.estado == 'Vigente' %}<span>Quedan <strong class="mono" data-cuenta="{{ estado.segundos_restantes }}">{{ estado.segundos_restantes }}</strong></span>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if usuario.id_rol != 1 and not salas_usuario %}
+        <div class="aviso aviso--info">Este usuario no tiene salas asignadas; la clave no le servirá hasta que tenga una en Accesos.</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('admin.crear_clave', id_usuario=usuario.id_usuario) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="boton" type="submit">{{ icono('clave') }}Generar clave</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="panel__cuerpo panel__nota">Seleccione un usuario de la búsqueda o de las solicitudes pendientes.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel__cabecera"><h2>Últimas claves</h2></div>
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead><tr><th scope="col">Usuario</th><th scope="col">Clave</th><th scope="col">Inicio</th><th scope="col">Fin</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+          {% for c in recientes %}
+            <tr>
+              <td>{{ c.nombre_usuario }} {{ c.apellido_usuario }}</td>
+              <td class="mono">{{ c.clave }}</td>
+              <td>{{ c.fecha_inicio.strftime('%d/%m %H:%M:%S') }}</td>
+              <td>{{ c.fecha_fin.strftime('%H:%M:%S') }}</td>
+              <td><span class="insignia insignia--{{ c.estado | lower }}">{{ c.estado }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="tabla__vacio">Aún no se han generado claves.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/buscador.js') }}" defer></script>{% endblock %}

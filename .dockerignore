@@ -1,0 +1,11 @@
+.env
+.env.example
+env/
+venv/
+__pycache__/
+*.pyc
+.git/
+_obsoletos/
+database/
+*.zip
+*.ps1

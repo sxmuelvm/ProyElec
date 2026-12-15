@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoría{% endblock %}
+{% block contenido %}
+{% set nombres = {
+  'LOGIN_OK': 'Ingreso al sistema', 'LOGIN_FALLIDO': 'Contraseña incorrecta', 'LOGOUT': 'Cierre de sesión',
+  'CLAVE_GENERADA': 'Clave generada', 'SOLICITUD_CLAVE': 'Solicitud de clave', 'ACCESO_CONCEDIDO': 'Acceso concedido',
+  'SIN_ACCESO': 'Sin acceso', 'TARJETA_INVALIDA': 'Tarjeta inválida', 'CLAVE_INCORRECTA': 'Clave incorrecta',
+  'CLAVE_EXPIRADA': 'Clave expirada', 'CLAVE_BLOQUEADA': 'Clave bloqueada' } %}
+<div class="encabezado">
+  <div>
+    <h1>Auditoría</h1>
+    <p>Últimos 200 eventos del sistema.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel__cabecera">
+    <form class="buscador" method="get" action="{{ url_for('admin.auditoria') }}">
+      <label class="sr" for="evento">Evento</label>
+      <select class="selector" id="evento" name="evento">
+        <option value="">Todos los eventos</option>
+        {% for e in eventos %}<option value="{{ e }}"{{ ' selected' if e == evento }}>{{ nombres[e] }}</option>{% endfor %}
+      </select>
+      <label class="sr" for="q">Cédula, nombre o tarjeta</label>
+      <input class="entrada" id="q" name="q" value="{{ q }}" maxlength="40" placeholder="Cédula, nombre o tarjeta">
+      <button class="boton boton--secundario" type="submit">Filtrar</button>
+    </form>
+  </div>
+  <div class="tabla-contenedor">
+    <table class="tabla">
+      <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Usuario</th><th scope="col">Sala</th><th scope="col">Tarjeta</th><th scope="col">Origen</th></tr></thead>
+      <tbody>
+      {% for r in registros %}
+        <tr>
+          <td class="mono">{{ r.fecha.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+          <td>{{ nombres.get(r.evento, r.evento) }}</td>
+          <td>{% if r.cedula %}{{ r.nombre_usuario }} {{ r.apellido_usuario }}<span class="tabla__sub mono">{{ r.cedula }}</span>{% else %}—{% endif %}</td>
+          <td>{{ r.nombre_area or '—' }}</td>
+          <td class="mono">{{ r.codigo_tarjeta or '—' }}</td>
+          <td>{{ r.origen }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="tabla__vacio">No hay eventos con esos filtros.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

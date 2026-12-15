@@ -120,3 +120,6 @@ class PuenteArduino:
                     log.debug("<- %s", linea)
                     self._llamar(self._al_recibir, linea)
             self._llamar(self._periodico)
+
+
+puente = PuenteArduino()   # una sola conexión por proceso

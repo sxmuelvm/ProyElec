@@ -34,7 +34,7 @@ def crear_app(iniciar_arduino=True):
     @app.context_processor
     def datos_comunes():
         from flask import session
-        from hardware import puente
+        from hardware.arduino import puente
         from models import configuracion_model
         modo = None
         if "id_usuario" in session:

@@ -85,7 +85,7 @@ def conceder(usuario, id_area, tarjeta, origen="WEB", detalle=None):
                               detalle=detalle or modo())
     log.info("acceso concedido id_usuario=%s id_area=%s origen=%s", usuario["id_usuario"], id_area, origen)
     if origen == "WEB":
-        from hardware import puente
+        from hardware.arduino import puente
         if configuracion_model.obtener()["id_area_lector"] == id_area:
             puente.enviar("OPEN")
     return config.SEGUNDOS_FOCO

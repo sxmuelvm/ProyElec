@@ -11,7 +11,7 @@ import config
 from conexion.conexionBD import cerrar_sesion_hilo
 from controllers import clave_controller
 from controllers.clave_controller import Rechazo
-from hardware import puente
+from hardware.arduino import puente
 from models import auditoria_model, configuracion_model, lectura_model
 
 log = logging.getLogger(__name__)

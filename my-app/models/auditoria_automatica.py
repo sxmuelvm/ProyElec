@@ -9,8 +9,7 @@ _CAMPOS_USUARIO = {"cedula": "cédula", "nombre_usuario": "nombre", "apellido_us
                    "correo": "correo", "codigo_tarjeta": "tarjeta", "id_rol": "rol"}
 _CAMPOS_AREA = {"nombre_area": "nombre", "descripcion_area": "descripción", "ubicacion_area": "ubicación"}
 _CAMPOS_ACCESO = {"fecha_desde": "desde", "fecha_hasta": "hasta"}
-_CAMPOS_CONFIG = {"modo_auth": "modo", "id_area_lector": "sala del lector",
-                  "umbral_alerta": "umbral °C", "intervalo_guardado_seg": "intervalo s"}
+_CAMPOS_CONFIG = {"modo_auth": "modo", "umbral_alerta": "umbral °C", "intervalo_guardado_seg": "intervalo s"}
 _ROLES = {1: "admin", 2: "usuario"}
 
 

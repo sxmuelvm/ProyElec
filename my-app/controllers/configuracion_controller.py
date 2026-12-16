@@ -1,6 +1,6 @@
-"""Controlador: configuración del sistema (modo de autenticación, sala del lector, umbral)."""
+"""Controlador: configuración del sistema (modo de autenticación y monitoreo ambiental)."""
 import config
-from models import area_model, configuracion_model
+from models import configuracion_model
 
 
 def obtener():
@@ -10,16 +10,10 @@ def obtener():
 def guardar(formulario):
     """Devuelve (errores, datos)."""
     datos = {k: (formulario.get(k) or "").strip()
-             for k in ("modo_auth", "id_area_lector", "umbral_alerta", "intervalo_guardado_seg")}
+             for k in ("modo_auth", "umbral_alerta", "intervalo_guardado_seg")}
     errores = {}
     if datos["modo_auth"] not in config.MODOS_AUTH:
         errores["modo_auth"] = "Seleccione un modo de autenticación."
-    id_area = None
-    if datos["id_area_lector"]:
-        if datos["id_area_lector"].isdigit() and area_model.obtener(int(datos["id_area_lector"])):
-            id_area = int(datos["id_area_lector"])
-        else:
-            errores["id_area_lector"] = "Seleccione una sala."
     try:
         umbral = round(float(datos["umbral_alerta"].replace(",", ".")), 1)
         if not 15 <= umbral <= 60:
@@ -34,7 +28,7 @@ def guardar(formulario):
         intervalo = None
     if errores:
         return errores, datos
-    configuracion_model.actualizar(datos["modo_auth"], id_area, umbral, intervalo)
+    configuracion_model.actualizar(datos["modo_auth"], umbral, intervalo)
     from controllers.lector_controller import lector   # import diferido: evita ciclo de imports
     lector.olvidar_configuracion()
     return {}, datos

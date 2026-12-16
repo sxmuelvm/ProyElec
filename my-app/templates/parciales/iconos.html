@@ -18,9 +18,18 @@
 {%- elif nombre == 'config' -%}<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>
 {%- elif nombre == 'lector' -%}<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9.5 8.5a3.5 3.5 0 0 1 5 0M8 6a6 6 0 0 1 8 0M12 12h.01"/>
 {%- elif nombre == 'termometro' -%}<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>
+{%- elif nombre == 'ojo' -%}<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+{%- elif nombre == 'ojo_tachado' -%}<path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.4 6.4C3.6 8.2 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.6-1.8M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>
 {%- elif nombre == 'telefono' -%}<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
 {%- endif -%}
 </svg>
+{%- endmacro %}
+
+{# Botón del ojito para mostrar u ocultar la contraseña #}
+{% macro ver_clave() -%}
+<button class="ver-clave" type="button" data-ver-clave aria-label="Mostrar contraseña" aria-pressed="false">
+  <span class="ver-clave__abierto">{{ icono('ojo') }}</span><span class="ver-clave__cerrado">{{ icono('ojo_tachado') }}</span>
+</button>
 {%- endmacro %}
 
 {% macro avatar(nombre, grande=false) -%}

@@ -9,7 +9,8 @@
   var umbral = parseFloat(raiz.getAttribute("data-umbral"));
   var $ = function (selector) { return raiz.querySelector(selector); };
   var mostrar = $("[data-mostrar-codigo]");
-  var FASES = { REPOSO: "Reposo · esperando tarjeta", ESPERANDO_CODIGO: "Esperando código" };
+  var FASES = { REPOSO: "Reposo · nadie está ingresando", ESPERANDO_TARJETA: "Esperando tarjeta",
+                ESPERANDO_CODIGO: "Esperando código" };
 
   function texto(selector, valor) { var el = $(selector); if (el) { el.textContent = valor; } }
 
@@ -42,11 +43,12 @@
     tarjeta.classList.toggle("indicador--alerta", e.habilitado && !e.conectado);
 
     var vivo = $("[data-vivo]");
+    var activo = e.fase !== "REPOSO";
     var esperando = e.fase === "ESPERANDO_CODIGO";
-    vivo.classList.toggle("vivo--activo", esperando);
+    vivo.classList.toggle("vivo--activo", activo);
     texto("[data-vivo-fase]", e.modo_lector === "CREAR" ? "Modo registro: acerque la tarjeta" : (FASES[e.fase] || e.fase));
-    texto("[data-vivo-usuario]", esperando ? e.usuario : "");
-    texto("[data-vivo-tiempo]", esperando ? "Quedan " + e.segundos + " s para pulsar #" : "");
+    texto("[data-vivo-usuario]", activo ? e.usuario + " · " + e.sala : "");
+    texto("[data-vivo-tiempo]", activo ? "Quedan " + e.segundos + " s" : "");
     var puntos = $("[data-vivo-digitos]").children;
     for (var i = 0; i < puntos.length; i++) {
       var lleno = esperando && i < e.digitos;

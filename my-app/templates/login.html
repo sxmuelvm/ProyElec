@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciales/iconos.html" import ver_clave %}
 {% block titulo %}Iniciar sesión{% endblock %}
 {% block cuerpo %}
 <div class="login">
@@ -28,8 +29,11 @@
         </div>
         <div class="campo">
           <label for="password">Contraseña</label>
-          <input class="entrada" id="password" name="password" type="password" maxlength="64"
-                 autocomplete="current-password" required>
+          <div class="con-ojo">
+            <input class="entrada" id="password" name="password" type="password" maxlength="64"
+                   autocomplete="current-password" required>
+            {{ ver_clave() }}
+          </div>
         </div>
         <button class="boton boton--ancho" type="submit">Iniciar sesión</button>
       </form>

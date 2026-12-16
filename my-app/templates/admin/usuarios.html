@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "parciales/iconos.html" import icono, error_campo, invalido %}
+{% from "parciales/iconos.html" import icono, error_campo, invalido, ver_clave %}
 {% block titulo %}Usuarios{% endblock %}
 {% block contenido %}
 {% set editando = usuario is not none %}
@@ -120,7 +120,10 @@
       </div>
       <div class="campo">
         <label for="password">{{ 'Nueva contraseña' if editando else 'Contraseña' }}</label>
-        <input class="entrada" id="password" name="password" type="password" maxlength="64" autocomplete="new-password"{{ ' required' if not editando }}{{ invalido(errores, 'password') }}>
+        <div class="con-ojo">
+          <input class="entrada" id="password" name="password" type="password" maxlength="64" autocomplete="new-password"{{ ' required' if not editando }}{{ invalido(errores, 'password') }}>
+          {{ ver_clave() }}
+        </div>
         <span class="campo__ayuda">{{ 'Déjela vacía para mantener la actual. ' if editando }}8 a 64 caracteres, con mayúscula, minúscula, número y símbolo; sin espacios. También es la contraseña del Wi-Fi (usuario: la cédula).</span>
         {{ error_campo(errores, 'password') }}
       </div>

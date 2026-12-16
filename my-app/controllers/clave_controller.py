@@ -79,15 +79,10 @@ def verificar_tarjeta(id_area, tarjeta_texto, origen="WEB", id_sesion=None):
 
 
 def conceder(usuario, id_area, tarjeta, origen="WEB", detalle=None):
-    """Registra el acceso y, si la sala es la del lector físico, abre la cerradura (servo).
-    Devuelve los segundos que la luz queda encendida en la pantalla web."""
+    """Registra el acceso. Devuelve los segundos que la luz queda encendida en la pantalla web."""
     auditoria_model.registrar("ACCESO_CONCEDIDO", origen, usuario["id_usuario"], id_area, tarjeta,
                               detalle=detalle or modo())
     log.info("acceso concedido id_usuario=%s id_area=%s origen=%s", usuario["id_usuario"], id_area, origen)
-    if origen == "WEB":
-        from hardware.arduino import puente
-        if configuracion_model.obtener()["id_area_lector"] == id_area:
-            puente.enviar("OPEN")
     return config.SEGUNDOS_FOCO
 
 

@@ -4,19 +4,6 @@
 {% block contenido %}
 <h1 class="sr">{{ 'Ingresar a sala' if es_admin else 'Salas' }}</h1>
 
-{% with sin_acceso = get_flashed_messages(category_filter=['sin_acceso']) %}
-{% if sin_acceso %}
-<dialog class="modal" open data-modal aria-labelledby="modal-titulo" aria-describedby="modal-texto">
-  <span class="modal__icono">{{ icono('candado') }}</span>
-  <h2 class="modal__titulo" id="modal-titulo">No tiene acceso</h2>
-  <p class="modal__texto" id="modal-texto">No tiene permiso para ingresar a la {{ sin_acceso[0] }}. Si lo necesita, solicítelo al administrador.</p>
-  <form method="dialog">
-    <button class="boton boton--ancho" type="submit" autofocus>Entendido</button>
-  </form>
-</dialog>
-{% endif %}
-{% endwith %}
-
 <div class="salas">
   {% for s in salas %}
   <article class="sala">

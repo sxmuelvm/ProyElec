@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "parciales/iconos.html" import icono, error_campo, invalido %}
+{% from "parciales/iconos.html" import error_campo, invalido %}
 {% block titulo %}Configuración{% endblock %}
 {% block contenido %}
 {% set v = datos or {} %}
@@ -7,7 +7,7 @@
 <div class="encabezado">
   <div>
     <h1>Configuración</h1>
-    <p>Modo de autenticación del lector, sala protegida y monitoreo ambiental.</p>
+    <p>Modo de autenticación del lector y monitoreo ambiental.</p>
   </div>
 </div>
 
@@ -31,15 +31,6 @@
         {% endfor %}
         {{ error_campo(errores, 'modo_auth') }}
       </fieldset>
-      <div class="campo">
-        <label for="id_area_lector">Sala que protege el lector físico</label>
-        {% set sala_actual = (v.get('id_area_lector') | string) if datos else (cfg.id_area_lector | string) %}
-        <select class="selector" id="id_area_lector" name="id_area_lector"{{ invalido(errores, 'id_area_lector') }}>
-          <option value="">Sin asignar (el lector rechaza todas las tarjetas)</option>
-          {% for s in salas %}<option value="{{ s.id_area }}"{{ ' selected' if sala_actual == s.id_area | string }}>{{ s.nombre_area }}</option>{% endfor %}
-        </select>
-        {{ error_campo(errores, 'id_area_lector') }}
-      </div>
       <div class="formulario__fila formulario__fila--2">
         <div class="campo">
           <label for="umbral_alerta">Umbral de alerta (°C)</label>

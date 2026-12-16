@@ -82,13 +82,26 @@ Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene
 
 ## 3. Modos de autenticación
 
-Se eligen en **Configuración** (sin reiniciar). Aplican al lector físico y a la pantalla web **Ingresar a sala**.
+Se eligen en **Configuración** (sin reiniciar).
 
 | Modo | Qué pide | Uso |
 |---|---|---|
 | `1FA` | Solo la tarjeta | Demostración del caso inseguro |
 | `2FA_TOTP` (por defecto) | Tarjeta + código del **autenticador** del usuario | Modo principal del proyecto |
 | `2FA_ADMIN` | Tarjeta + clave de 4 dígitos que genera el administrador | Lógica original del sistema |
+
+### Cómo se ingresa a una sala
+
+Un solo lector sirve para **todas las salas y todos los usuarios**, uno a la vez:
+
+1. El usuario inicia sesión y pulsa **Ingresar** en cualquier sala. La pantalla dice *"Acerque su tarjeta al lector"* y el LED se pone **azul**.
+2. Acerca su tarjeta o llavero. Recién ahí se revisa que la tarjeta sea **suya** y que tenga **permiso para esa sala**.
+   - Sin permiso, o tarjeta ajena: mensaje de error en la pantalla y LED **rojo parpadeando**.
+   - En `1FA`: el foco se enciende en la pantalla, el LED se pone **verde** y el servo abre la puerta 3 s.
+   - En `2FA`: la pantalla pide el código, que se escribe en el **teclado físico** (`#` envía, `*` borra). La pantalla muestra los dígitos como puntos.
+3. Si pasan 30 s sin tarjeta o sin código, el ingreso se cancela. Si otro usuario está ingresando, sale *"El lector está ocupado"*.
+
+Una tarjeta pasada sin que nadie haya pulsado **Ingresar** no abre nada (LED rojo). Con el lector configurado, la tarjeta **no se puede escribir a mano**: solo vale la tarjeta física. Sin Arduino (`SERIAL_PUERTO` vacío) la pantalla permite escribir la tarjeta y el código, para probar el software.
 
 ### Autenticador propio (2FA_TOTP)
 
@@ -115,10 +128,10 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 - **Accesos:** salas por usuario con fecha desde / hasta.
 - **Generar clave:** solo se usa en el modo `2FA_ADMIN`.
 - **Auditoría:** últimos 200 eventos con filtro por tipo, origen (web, lector, sistema) y texto; muestra quién hizo cada cambio. Incluye los intentos de Wi-Fi registrados por FreeRADIUS.
-- **Configuración:** modo de autenticación, sala que protege el lector, umbral de alerta de temperatura y cada cuánto se guarda una lectura.
+- **Configuración:** modo de autenticación, umbral de alerta de temperatura y cada cuánto se guarda una lectura.
 
 **Usuario**
-- Ve las salas con su foto y el botón **Ingresar** (tarjeta y, según el modo, código).
+- Ve las salas con su foto y el botón **Ingresar**: pasa su tarjeta por el lector y, según el modo, escribe su código en el teclado.
 - **Notificaciones:** historial de sus ingresos; en `2FA_ADMIN`, además su clave vigente y el botón **Pedir nueva clave**.
 
 ---
@@ -207,8 +220,8 @@ El simulador muestra qué haría el LED/servo con cada orden recibida.
 | `claves` | Claves del modo 2FA_ADMIN; `usada_en` marca el único uso |
 | `tipo_evento` | Catálogo de los 34 eventos de auditoría con su categoría |
 | `auditoria` | Evento, usuario afectado, **actor** (quién lo hizo), sala, tarjeta, origen (WEB/RFID/SISTEMA), IP, detalle y fecha |
-| `configuracion` | Una sola fila: modo, sala del lector, umbral, intervalo |
-| `lecturas_ambientales` | Temperatura, humedad, PWM y alerta por sala |
+| `configuracion` | Una sola fila: modo, umbral, intervalo |
+| `lecturas_ambientales` | Temperatura, humedad, PWM y si estaba en alerta |
 
 Normalización: los estados (clave vigente/expirada/usada, bloqueo por intentos, alerta de temperatura) **se calculan** con consultas en vez de guardarse dos veces; los tipos de evento están en su propio catálogo con clave foránea; las bajas son lógicas (`activo = 0`) para no perder el historial. Las altas, cambios y bajas de usuarios, salas, accesos y configuración se auditan **automáticamente** mediante eventos del ORM (`models/auditoria_automatica.py`), sin guardar contraseñas ni llaves.
 

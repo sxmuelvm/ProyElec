@@ -5,10 +5,10 @@ from conexion.conexionBD import Sesion, filas, sesion
 from models.entidades import LecturaAmbiental
 
 
-def guardar(id_area, temperatura, humedad, pwm, es_alerta):
+def guardar(temperatura, humedad, pwm, es_alerta):
     with sesion() as s:
         s.execute(insert(LecturaAmbiental).values(
-            id_area=id_area, temperatura=round(temperatura, 1), humedad=round(humedad, 1),
+            temperatura=round(temperatura, 1), humedad=round(humedad, 1),
             pwm=int(pwm), es_alerta=1 if es_alerta else 0))
 
 

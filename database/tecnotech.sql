@@ -118,33 +118,28 @@ CREATE TABLE auditoria (
 
 -- Configuración del sistema: una sola fila (id = 1)
 --   modo_auth      : 1FA (solo tarjeta) | 2FA_TOTP (tarjeta + autenticador) | 2FA_ADMIN (tarjeta + clave del administrador)
---   id_area_lector : sala que protege el lector RFID físico
 --   umbral_alerta  : temperatura (°C) a partir de la cual se registra una alerta
 --   intervalo_guardado_seg : cada cuántos segundos se guarda una lectura ambiental
 CREATE TABLE configuracion (
   id_configuracion       TINYINT      PRIMARY KEY,
   modo_auth              ENUM('1FA','2FA_TOTP','2FA_ADMIN') NOT NULL DEFAULT '2FA_TOTP',
-  id_area_lector         INT          NULL,
   umbral_alerta          DECIMAL(4,1) NOT NULL DEFAULT 32.0,
   intervalo_guardado_seg INT          NOT NULL DEFAULT 60,
   CONSTRAINT ck_configuracion_unica    CHECK (id_configuracion = 1),
   CONSTRAINT ck_configuracion_umbral   CHECK (umbral_alerta BETWEEN 15 AND 60),
-  CONSTRAINT ck_configuracion_interval CHECK (intervalo_guardado_seg BETWEEN 10 AND 3600),
-  CONSTRAINT fk_configuracion_area FOREIGN KEY (id_area_lector) REFERENCES area(id_area) ON DELETE SET NULL
+  CONSTRAINT ck_configuracion_interval CHECK (intervalo_guardado_seg BETWEEN 10 AND 3600)
 );
 
 -- Lecturas del nodo ambiental (una cada intervalo + una inmediata al cambiar de estado de alerta)
 CREATE TABLE lecturas_ambientales (
   id_lectura  BIGINT AUTO_INCREMENT PRIMARY KEY,
-  id_area     INT          NULL,
   temperatura DECIMAL(4,1) NOT NULL,
   humedad     DECIMAL(4,1) NOT NULL,
   pwm         TINYINT UNSIGNED NOT NULL,
   es_alerta   TINYINT(1)   NOT NULL DEFAULT 0,
   fecha       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_lecturas_fecha (fecha),
-  CONSTRAINT ck_lecturas_humedad CHECK (humedad BETWEEN 0 AND 100),
-  CONSTRAINT fk_lecturas_area FOREIGN KEY (id_area) REFERENCES area(id_area) ON DELETE SET NULL
+  CONSTRAINT ck_lecturas_humedad CHECK (humedad BETWEEN 0 AND 100)
 );
 
 -- ========== 3. DATOS INICIALES ==========
@@ -193,9 +188,9 @@ INSERT INTO tipo_evento (codigo, descripcion, categoria) VALUES
 ('ARDUINO_CONECTADO',       'Arduino conectado',                     'SISTEMA'),
 ('ARDUINO_DESCONECTADO',    'Arduino desconectado',                  'SISTEMA');
 
--- El lector RFID físico protege la Sala de Servidores
-INSERT INTO configuracion (id_configuracion, modo_auth, id_area_lector, umbral_alerta, intervalo_guardado_seg)
-VALUES (1, '2FA_TOTP', 2, 32.0, 60);
+-- Un solo lector sirve para todas las salas: el usuario elige la sala en la web
+INSERT INTO configuracion (id_configuracion, modo_auth, umbral_alerta, intervalo_guardado_seg)
+VALUES (1, '2FA_TOTP', 32.0, 60);
 
 -- ========== 4. USUARIOS (integrantes del grupo) ==========
 -- Contraseñas: Samuel = Admin2026*   |   los demás = Usuario2026*   (hash bcrypt)

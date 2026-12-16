@@ -5,6 +5,8 @@
 <main class="acceso" data-acceso data-area="{{ sala.id_area }}"
       data-url-tarjeta="{{ url_for('api.acceso_tarjeta') }}" data-url-clave="{{ url_for('api.acceso_clave') }}"
       data-url-solicitar="{{ url_for('api.solicitar_clave') }}"
+      data-url-iniciar="{{ url_for('api.acceso_iniciar') }}" data-url-estado="{{ url_for('api.acceso_estado') }}"
+      data-url-cancelar="{{ url_for('api.acceso_cancelar') }}" data-con-lector="{{ 1 if con_lector else 0 }}"
       data-longitudes="{{ longitudes_tarjeta | join(',') }}" data-modo="{{ modo_auth }}">
   <div class="acceso__fondo" aria-hidden="true">
     <img src="{{ url_for('static', filename='img/foco_apagado.png') }}" alt="" width="1920" height="1080">
@@ -22,15 +24,20 @@
   <form class="acceso__panel" data-acceso-formulario novalidate>
     <span class="acceso__paso" data-acceso-paso>{{ 'Paso 1 de 1' if modo_auth == '1FA' else 'Paso 1 de 2' }}</span>
     <label class="acceso__etiqueta" for="campo-acceso" data-acceso-etiqueta>Código de tarjeta</label>
-    <div class="acceso__fila">
+    <div class="acceso__fila{{ ' oculto' if con_lector }}">
       <input class="acceso__entrada" id="campo-acceso" type="text" autocomplete="off" autocapitalize="characters"
              spellcheck="false" enterkeyhint="go" maxlength="{{ longitudes_tarjeta | max }}"
-             placeholder="Escriba su tarjeta" data-acceso-campo aria-describedby="mensaje-acceso" autofocus>
+             placeholder="Escriba su tarjeta" data-acceso-campo aria-describedby="mensaje-acceso"{{ '' if con_lector else ' autofocus' }}>
       <button class="boton" type="submit" data-acceso-enviar>Continuar</button>
+    </div>
+    <div class="acceso__digitos oculto" data-acceso-digitos aria-label="Dígitos escritos en el teclado">
+      <span></span><span></span><span></span><span></span>
     </div>
     <p class="acceso__mensaje" id="mensaje-acceso" role="status" aria-live="polite" data-acceso-mensaje></p>
     <p class="acceso__cuenta oculto" data-acceso-cuenta></p>
     <button class="boton boton--secundario oculto" type="button" data-acceso-pedir>Pedir nueva clave</button>
+    <button class="boton boton--secundario oculto" type="button" data-acceso-cancelar>Cancelar</button>
+    <button class="boton oculto" type="button" data-acceso-reintentar>Intentar de nuevo</button>
   </form>
 </main>
 {% endblock %}

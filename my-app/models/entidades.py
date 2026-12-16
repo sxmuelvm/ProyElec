@@ -94,17 +94,13 @@ class Configuracion(Base):
     __tablename__ = "configuracion"
     id_configuracion: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     modo_auth: Mapped[str] = mapped_column(Enum("1FA", "2FA_TOTP", "2FA_ADMIN"))
-    id_area_lector: Mapped[Optional[int]] = mapped_column(ForeignKey("area.id_area", ondelete="SET NULL"))
     umbral_alerta: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     intervalo_guardado_seg: Mapped[int] = mapped_column(Integer)
-
-    area_lector: Mapped[Optional[Area]] = relationship(lazy="joined")
 
 
 class LecturaAmbiental(Base):
     __tablename__ = "lecturas_ambientales"
     id_lectura: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    id_area: Mapped[Optional[int]] = mapped_column(ForeignKey("area.id_area", ondelete="SET NULL"))
     temperatura: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     humedad: Mapped[Decimal] = mapped_column(Numeric(4, 1))
     pwm: Mapped[int] = mapped_column(SmallInteger)

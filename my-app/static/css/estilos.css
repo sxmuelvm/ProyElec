@@ -689,3 +689,25 @@ input[type="date"].entrada { min-width: 0; max-width: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   .medidor span, .autenticador__barra span { transition: none; }
 }
+
+/* ---------------- Ojito de la contraseña ---------------- */
+.con-ojo { position: relative; }
+.con-ojo .entrada { padding-right: 46px; }
+.ver-clave {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 38px; height: 34px;
+  border: 0; border-radius: var(--radio); background: none; color: var(--texto-2); cursor: pointer;
+}
+.ver-clave:hover { color: var(--turquesa); }
+.ver-clave:focus-visible { outline: 2px solid var(--turquesa); outline-offset: 1px; }
+.ver-clave__cerrado, .ver-clave[aria-pressed="true"] .ver-clave__abierto { display: none; }
+.ver-clave[aria-pressed="true"] .ver-clave__cerrado { display: inline-flex; }
+
+/* ---------------- Acceso con el lector: dígitos del teclado ---------------- */
+.acceso__digitos { display: flex; justify-content: center; gap: 14px; }
+.acceso__digitos span {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  transition: background var(--transicion), border-color var(--transicion);
+}
+.acceso__digitos span.lleno { background: var(--blanco); border-color: var(--blanco); }

@@ -179,7 +179,7 @@ def configuracion():
             flash("Configuración guardada.", "exito")
             return redirect(url_for("admin.configuracion"))
     return render_template("admin/configuracion.html", cfg=configuracion_controller.obtener(),
-                           salas=area_controller.listar(), datos=datos, errores=errores,
+                           datos=datos, errores=errores,
                            radius_activo=radius.activo(), serial_puerto=config.SERIAL_PUERTO), \
         (422 if errores else 200)
 

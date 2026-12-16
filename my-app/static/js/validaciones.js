@@ -81,6 +81,18 @@
     });
   }
 
+  /* ---- Ojito: muestra u oculta la contraseña ---- */
+  document.querySelectorAll("[data-ver-clave]").forEach(function (boton) {
+    var campo = boton.parentElement.querySelector("input");
+    boton.addEventListener("click", function () {
+      var mostrar = campo.type === "password";
+      campo.type = mostrar ? "text" : "password";
+      boton.setAttribute("aria-pressed", String(mostrar));
+      boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+      campo.focus();
+    });
+  });
+
   /* ---- Ventana de aviso: se abre como modal sobre la página ---- */
   var modal = document.querySelector("dialog[data-modal]");
   if (modal && typeof modal.showModal === "function") {

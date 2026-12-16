@@ -5,8 +5,8 @@
 <div class="encabezado">
   <div>
     <h1>Monitoreo en vivo</h1>
-    <p>Nodo ambiental (temperatura, humedad y ventilador) y lector de acceso de la
-      {{ configuracion.nombre_area_lector or 'sala sin asignar' }} · modo {{ modos_auth[configuracion.modo_auth] }}.</p>
+    <p>Nodo ambiental (temperatura, humedad y ventilador) y lector de tarjetas para todas las salas
+      · modo {{ modos_auth[configuracion.modo_auth] }}.</p>
   </div>
   <a class="boton boton--secundario" href="{{ url_for('admin.configuracion') }}">{{ icono('config') }}Configuración</a>
 </div>

@@ -147,7 +147,7 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 | Pin | Conexión |
 |---|---|
 | D2 | DHT22 DATA (10 kΩ a 5 V si el módulo no la trae) |
-| D3 | Compuerta del MOSFET IRLZ44N del ventilador (PWM) |
+| D3 | Resistencia 4,7 kΩ → compuerta del MOSFET IRLZ44N del ventilador (PWM); 10 kΩ de D3 a GND |
 | D4 | Señal del servo SG90 |
 | D5, D6, D7, D8 | Filas F1–F4 del teclado matricial |
 | A0, A1, A2 | Columnas C1–C3 del teclado (la columna C4 —A, B, C, D— no se conecta) |
@@ -156,7 +156,8 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 | A3 / A4 / A5 | LED RGB rojo / verde / azul (220 Ω cada uno) |
 
 - El **RC522 va a 3,3 V**, no a 5 V.
-- El ventilador de 12 V se alimenta con su adaptador de 12 V; **GND común** entre Arduino, adaptador y MOSFET. Diodo 1N4007 en antiparalelo con el ventilador.
+- El ventilador es de **5 V** (máximo 0,2 A) y se alimenta del pin 5V del Arduino: 5V → ventilador → drenador del MOSFET; fuente del MOSFET a GND. Diodo 1N4007 en antiparalelo con el ventilador (raya hacia +5 V).
+- Se usa D3 y no D2 porque en el Arduino UNO el pin 2 no tiene PWM.
 - El LED se configura como cátodo común; si es ánodo común cambie `LED_ANODO_COMUN = true` en el firmware.
 
 ### 5.2 Cargar el firmware

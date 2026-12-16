@@ -47,6 +47,19 @@ class Usuario(Base):
     rol: Mapped[Rol] = relationship(lazy="joined")
 
 
+class ActivacionAutenticador(Base):
+    __tablename__ = "activacion_autenticador"
+    id_activacion: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_usuario: Mapped[int] = mapped_column(ForeignKey("usuarios.id_usuario", ondelete="CASCADE"))
+    ticket_hash: Mapped[str] = mapped_column(CHAR(64), unique=True)
+    secreto: Mapped[Optional[str]] = mapped_column(String(255))
+    intentos: Mapped[int] = mapped_column(Integer, default=0)
+    creada_en: Mapped[datetime] = mapped_column(DateTime)
+    expira: Mapped[datetime] = mapped_column(DateTime)
+    entregada_en: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    confirmada_en: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
 class AccesoArea(Base):
     __tablename__ = "acceso_area"
     id_acceso_area: Mapped[int] = mapped_column(Integer, primary_key=True)

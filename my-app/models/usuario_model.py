@@ -1,6 +1,6 @@
-"""Modelo: tabla usuarios. Solo se trabaja con usuarios activos; los desactivados se
-conservan para la auditoría."""
-from sqlalchemy import and_, func, or_, select
+"""Modelo: tabla usuarios. El trabajo diario es con usuarios activos; los desactivados se
+conservan para la auditoría y se pueden reactivar o eliminar."""
+from sqlalchemy import and_, delete, func, or_, select
 
 from conexion.conexionBD import Sesion, fila, filas, sesion
 from models.entidades import AccesoArea, Rol, Usuario
@@ -10,12 +10,26 @@ _COLUMNAS = (Usuario.id_usuario, Usuario.cedula, Usuario.nombre_usuario, Usuario
              (Usuario.totp_secreto.is_not(None)).label("tiene_autenticador"))
 
 
+def _todos():
+    return select(*_COLUMNAS, Usuario.activo).join(Rol, Rol.id_rol == Usuario.id_rol)
+
+
 def _base():
-    return select(*_COLUMNAS).join(Rol, Rol.id_rol == Usuario.id_rol).where(Usuario.activo == 1)
+    return _todos().where(Usuario.activo == 1)
 
 
 def listar():
     return filas(Sesion().execute(_base().order_by(Usuario.apellido_usuario, Usuario.nombre_usuario)))
+
+
+def listar_inactivos():
+    return filas(Sesion().execute(_todos().where(Usuario.activo == 0)
+                                  .order_by(Usuario.apellido_usuario, Usuario.nombre_usuario)))
+
+
+def obtener_cualquiera(id_usuario):
+    """Activo o desactivado (para reactivar o eliminar)."""
+    return fila(Sesion().execute(_todos().where(Usuario.id_usuario == id_usuario)))
 
 
 def obtener(id_usuario):
@@ -140,3 +154,19 @@ def marcar_paso_totp(id_usuario, paso):
                    or_(Usuario.totp_ultimo_paso.is_(None), Usuario.totp_ultimo_paso < paso))
             .values(totp_ultimo_paso=paso))
         return resultado.rowcount == 1
+
+
+def reactivar(id_usuario):
+    with sesion() as s:
+        u = s.get(Usuario, id_usuario)
+        if u is None or u.activo:
+            return 0
+        u.activo = 1
+        return 1
+
+
+def eliminar(id_usuario):
+    """Borra al usuario. Sus salas, claves e invitaciones se borran con él (ON DELETE CASCADE);
+    sus eventos de auditoría se conservan sin el enlace."""
+    with sesion() as s:
+        return s.execute(delete(Usuario).where(Usuario.id_usuario == id_usuario)).rowcount

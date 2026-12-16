@@ -60,6 +60,24 @@ CREATE TABLE usuarios (
   CONSTRAINT fk_usuarios_rol FOREIGN KEY (id_rol) REFERENCES rol(id_rol)
 );
 
+-- Invitaciones para activar el autenticador. El QR lleva solo el ticket, nunca la llave.
+--   ticket_hash : SHA-256 del ticket (el ticket real solo existe en el QR)
+--   secreto     : llave pendiente, cifrada; se borra al confirmar
+--   intentos    : fallos de contraseña o de código; al llegar a 5 la invitación se anula
+CREATE TABLE activacion_autenticador (
+  id_activacion INT AUTO_INCREMENT PRIMARY KEY,
+  id_usuario    INT          NOT NULL,
+  ticket_hash   CHAR(64)     NOT NULL UNIQUE,
+  secreto       VARCHAR(255) NULL,
+  intentos      TINYINT      NOT NULL DEFAULT 0,
+  creada_en     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expira        DATETIME     NOT NULL,
+  entregada_en  DATETIME     NULL,
+  confirmada_en DATETIME     NULL,
+  INDEX idx_activacion_usuario (id_usuario),
+  CONSTRAINT fk_activacion_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+);
+
 -- Permiso de un usuario sobre una sala durante un periodo
 CREATE TABLE acceso_area (
   id_acceso_area INT AUTO_INCREMENT PRIMARY KEY,
@@ -173,8 +191,13 @@ INSERT INTO tipo_evento (codigo, descripcion, categoria) VALUES
 ('USUARIO_CREADO',          'Usuario creado',                        'ADMIN'),
 ('USUARIO_MODIFICADO',      'Usuario modificado',                    'ADMIN'),
 ('USUARIO_DESACTIVADO',     'Usuario desactivado',                   'ADMIN'),
+('USUARIO_REACTIVADO',      'Usuario reactivado',                    'ADMIN'),
+('USUARIO_ELIMINADO',       'Usuario eliminado',                     'ADMIN'),
 ('PASSWORD_CAMBIADA',       'Contraseña cambiada',                   'ADMIN'),
-('AUTENTICADOR_REGISTRADO', 'Autenticador registrado',               'ADMIN'),
+('AUTENTICADOR_INVITACION', 'Código QR del autenticador generado',   'ADMIN'),
+('AUTENTICADOR_ACTIVADO',   'Autenticador activado por el usuario',  'SESION'),
+('AUTENTICADOR_DESACTIVADO','Autenticador desactivado',              'ADMIN'),
+('AUTENTICADOR_FALLIDO',    'Intento fallido de activar autenticador','SESION'),
 ('TARJETA_CAPTURADA',       'Tarjeta leída para registro',           'ADMIN'),
 ('SALA_CREADA',             'Sala creada',                           'ADMIN'),
 ('SALA_MODIFICADA',         'Sala modificada',                       'ADMIN'),
@@ -193,13 +216,14 @@ INSERT INTO configuracion (id_configuracion, modo_auth, umbral_alerta, intervalo
 VALUES (1, '2FA_TOTP', 32.0, 60);
 
 -- ========== 4. USUARIOS (integrantes del grupo) ==========
--- Contraseñas: Samuel = Admin2026*   |   los demás = Usuario2026*   (hash bcrypt)
--- Cédulas de prueba válidas según el algoritmo de verificación (módulo 10).
+-- Cada integrante tiene su propia contraseña: aquí solo se guarda el hash bcrypt.
+-- Las tarjetas son de ejemplo; cada uno registra la suya con "Leer con el lector".
 INSERT INTO usuarios (id_usuario, cedula, nombre_usuario, apellido_usuario, correo, codigo_tarjeta, password, id_rol) VALUES
-(1, '0102030400', 'Samuel',    'Vallejo', 'samuel.vallejo@tecnotech.test',    'A1B2C3D4',       '$2b$12$R785mR.EAidMjOCFkiocmOvjH4YW1CbjXAjCrMMk9FdVuy/7vJnVe', 1),
-(2, '0103040507', 'Christian', 'Criollo', 'christian.criollo@tecnotech.test', 'A3F2C19B',       '$2b$12$azNbXvzeaefnm4UBo.maLO8GIg6gUbfRlk8acE67yGB/uh0hMZXhq', 2),
-(3, '0105060701', 'Félix',     'Ayavaca', 'felix.ayavaca@tecnotech.test',     '5D7E9F1A',       '$2b$12$OEa6HFsrSHlfQattwVmLS.rWEvj6nlIOR2ii2Kmdh3w0AlQ8cPLmC', 2),
-(4, '0106070808', 'Edisson',   'Bravo',   'edisson.bravo@tecnotech.test',     '7C3E9A12B4D6F8', '$2b$12$wTaEx5GSNiwipeSuN41nm.ZIRMmJbuHV5k4Pm1u67.yJQNX2ZGIH6', 2);
+(1, '0107482689', 'Samuel',    'Vallejo', 'samuel.vallejo@ucuenca.edu.ec',     'A1B2C3D4',       '$2b$12$lPZQc0KOANFgjNpkbCjo8uFvEDZbOXsQjawrnHZjn810L6ksUkr5O', 1),
+(2, '0107065617', 'Christian', 'Criollo', 'christian.criollo06@ucuenca.edu.ec', 'A3F2C19B',       '$2b$12$Zde1AJBSjnU6as5xY/hLf.Aaj4zpxO.oYOs4WghvzPtZT1SxiOyBS', 2),
+(3, '0107359804', 'Félix',     'Ayavaca', 'felix.ayavaca@ucuenca.edu.ec',      '5D7E9F1A',       '$2b$12$kwh5n/ZXEmT8QLBswC5MsemlAqbfVynj15M6RQX.joyna3yX7iAuS', 2),
+(4, '0151229044', 'Edisson',   'Bravo',   'edisson.bravo@ucuenca.edu.ec',      '7C3E9A12B4D6F8', '$2b$12$WBeBJqT6X8PzHrprQEqWCO80MBlSEUbsAkT9NYX5P1OEAvitURhP.', 2),
+(5, '0150321735', 'Franklin',  'Carreon', 'franklin.carrion@ucuenca.edu.ec',   '9B4E2F71',       '$2b$12$/3a2zXCCpKhCNzUZ95udEe0e9XrAH3KNUrOuakLqJDmwB8Xa0.V3S', 2);
 
 -- Cada usuario puede tener una o varias salas (el administrador tiene todas y no necesita filas).
 -- Nadie tiene todas: así se puede demostrar el mensaje "No tiene acceso".
@@ -208,7 +232,10 @@ INSERT INTO acceso_area (id_usuario, id_area, fecha_desde, fecha_hasta) VALUES
 (2, 2, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Christian Criollo -> Sala de Servidores
 (2, 3, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Christian Criollo -> Sala de Baterías
 (3, 3, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Félix Ayavaca     -> Sala de Baterías
-(4, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY);   -- Edisson Bravo     -> Sala de Infraestructura
+(4, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Edisson Bravo     -> Sala de Infraestructura
+(5, 1, CURDATE(), CURDATE() + INTERVAL 60 DAY),   -- Franklin Carreon  -> Sala de Monitoreo
+(5, 4, CURDATE(), CURDATE() + INTERVAL 60 DAY);   -- Franklin Carreon  -> Sala de Infraestructura
+
 -- ========== 5. USUARIO DE LA APLICACIÓN (mínimo privilegio) ==========
 -- La misma contraseña va en DB_PASS del archivo .env.
 -- La auditoría y las lecturas solo admiten SELECT e INSERT: nadie puede borrar el historial.
@@ -217,10 +244,11 @@ ALTER USER 'usuariotec'@'localhost' IDENTIFIED BY 'uno234cinco';
 GRANT SELECT                         ON tecnotech.rol                  TO 'usuariotec'@'localhost';
 GRANT SELECT                         ON tecnotech.tipo_evento          TO 'usuariotec'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.area                 TO 'usuariotec'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON tecnotech.usuarios             TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.usuarios             TO 'usuariotec'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.acceso_area          TO 'usuariotec'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON tecnotech.claves               TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.claves               TO 'usuariotec'@'localhost';
 GRANT SELECT, UPDATE                 ON tecnotech.configuracion        TO 'usuariotec'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON tecnotech.activacion_autenticador TO 'usuariotec'@'localhost';
 GRANT SELECT, INSERT                 ON tecnotech.auditoria            TO 'usuariotec'@'localhost';
 GRANT SELECT, INSERT                 ON tecnotech.lecturas_ambientales TO 'usuariotec'@'localhost';
 SHOW GRANTS FOR 'usuariotec'@'localhost';

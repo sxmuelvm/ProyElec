@@ -2,7 +2,8 @@
 usuarios, salas, accesos y configuración. Nunca guarda contraseñas ni semillas."""
 from sqlalchemy import event, insert, inspect
 
-from models.entidades import AccesoArea, Area, Auditoria, Configuracion, Usuario
+import config
+from models.entidades import AccesoArea, ActivacionAutenticador, Area, Auditoria, Configuracion, Usuario
 
 # Campos que se muestran en el detalle (sin contraseña ni datos del autenticador)
 _CAMPOS_USUARIO = {"cedula": "cédula", "nombre_usuario": "nombre", "apellido_usuario": "apellido",
@@ -65,6 +66,9 @@ def _usuario_modificado(_mapper, conexion, u):
     if activo and not activo["activo"][1]:
         _escribir(conexion, "USUARIO_DESACTIVADO", id_usuario=u.id_usuario,
                   detalle=f"{u.nombre_usuario} {u.apellido_usuario}")
+    elif activo:
+        _escribir(conexion, "USUARIO_REACTIVADO", id_usuario=u.id_usuario,
+                  detalle=f"{u.nombre_usuario} {u.apellido_usuario}")
     else:
         cambios = _cambios(u, _CAMPOS_USUARIO)
         if cambios:
@@ -75,7 +79,15 @@ def _usuario_modificado(_mapper, conexion, u):
                   detalle=getattr(u, "_motivo_password", None))
     secreto = _cambios(u, ("totp_secreto",))
     if secreto and secreto["totp_secreto"][1]:
-        _escribir(conexion, "AUTENTICADOR_REGISTRADO", id_usuario=u.id_usuario)
+        _escribir(conexion, "AUTENTICADOR_ACTIVADO", id_usuario=u.id_usuario)
+    elif secreto and u.activo and not activo:               # al desactivar al usuario no se repite
+        _escribir(conexion, "AUTENTICADOR_DESACTIVADO", id_usuario=u.id_usuario)
+
+
+@event.listens_for(ActivacionAutenticador, "after_insert")
+def _invitacion_creada(_mapper, conexion, a):
+    _escribir(conexion, "AUTENTICADOR_INVITACION", id_usuario=a.id_usuario,
+              detalle=f"Código QR válido {config.ACTIVACION_MIN} minutos")
 
 
 # --- salas ---

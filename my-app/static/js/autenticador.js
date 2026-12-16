@@ -96,19 +96,6 @@
     return escribir(cuentas);
   }
 
-  /* Registro desde el enlace del QR: #s=LLAVE&u=CEDULA&n=NOMBRE */
-  function registrarDesdeEnlace() {
-    if (!window.location.hash || window.location.hash.length < 3) { return; }
-    var datos = new URLSearchParams(window.location.hash.slice(1));
-    var secreto = (datos.get("s") || "").toUpperCase().replace(/[^A-Z2-7]/g, "");
-    var cedula = (datos.get("u") || "").replace(/\D/g, "").slice(0, 10);
-    if (secreto.length >= 16 && cedula.length === 10) {
-      agregar({ secreto: secreto, cedula: cedula, nombre: (datos.get("n") || "").slice(0, 60) });
-    }
-    // La llave no debe quedar en la barra de direcciones ni en el historial
-    window.history.replaceState(null, "", window.location.pathname);
-  }
-
   /* --- pantalla --- */
   var lista = raiz.querySelector("[data-lista]");
   var plantilla = raiz.querySelector("[data-plantilla-cuenta]");
@@ -149,24 +136,90 @@
     });
   }
 
-  var manual = raiz.querySelector("[data-manual]");
-  manual.addEventListener("submit", function (e) {
+  /* --- activación desde el código QR: #t=TICKET --- */
+  var secciones = {
+    activar: raiz.querySelector("[data-activar]"),
+    confirmar: raiz.querySelector("[data-confirmar]")
+  };
+  var ticket = "";
+  var pendiente = null;              // llave recibida, aún sin confirmar
+  var relojNuevo = null;
+
+  function mostrarPaso(nombre) {
+    secciones.activar.classList.toggle("oculto", nombre !== "activar");
+    secciones.confirmar.classList.toggle("oculto", nombre !== "confirmar");
+    if (nombre) {
+      vacio.classList.add("oculto");
+      seccionCuentas.classList.add("oculto");
+    }
+  }
+
+  function error(selector, texto) {
+    var p = raiz.querySelector(selector);
+    p.textContent = texto || "";
+    p.classList.toggle("oculto", !texto);
+  }
+
+  function leerTicket() {
+    if (!window.location.hash || window.location.hash.length < 3) { return ""; }
+    var valor = new URLSearchParams(window.location.hash.slice(1)).get("t") || "";
+    // El ticket no debe quedar en la barra de direcciones ni en el historial
+    window.history.replaceState(null, "", window.location.pathname);
+    return valor.slice(0, 100);
+  }
+
+  raiz.querySelector("[data-form-activar]").addEventListener("submit", function (e) {
     e.preventDefault();
-    var cedula = manual.querySelector("#cedula").value.replace(/\D/g, "");
-    var secreto = manual.querySelector("#llave").value.toUpperCase().replace(/[^A-Z2-7]/g, "");
-    var error = manual.querySelector("[data-manual-error]");
-    if (cedula.length !== 10 || secreto.length < 16) {
-      error.textContent = "Revise la cédula (10 dígitos) y la llave (letras A-Z y números 2-7).";
-      error.classList.remove("oculto");
+    var formulario = e.target;
+    var cedula = formulario.querySelector("#cedula").value.replace(/\D/g, "");
+    var password = formulario.querySelector("#password").value;
+    if (cedula.length !== 10 || !password) {
+      error("[data-error-activar]", "Escriba su cédula (10 dígitos) y su contraseña.");
       return;
     }
-    error.classList.add("oculto");
-    agregar({ secreto: secreto, cedula: cedula, nombre: "" });
-    manual.reset();
-    pintar();
+    error("[data-error-activar]", "");
+    var boton = formulario.querySelector("button[type=submit]");
+    boton.disabled = true;
+    window.TT.post("/autenticador/activar", { ticket: ticket, cedula: cedula, password: password })
+      .then(function (r) {
+        if (!r.ok) { error("[data-error-activar]", r.error); return; }
+        formulario.reset();
+        pendiente = { secreto: r.secreto, cedula: r.cedula, nombre: r.nombre };
+        mostrarPaso("confirmar");
+        var pintarNuevo = function () {
+          raiz.querySelector("[data-codigo-nuevo]").textContent = codigoTotp(pendiente.secreto, Date.now());
+        };
+        pintarNuevo();
+        relojNuevo = window.setInterval(pintarNuevo, 1000);
+        raiz.querySelector("#codigo").focus();
+      })
+      .finally(function () { boton.disabled = false; });
   });
 
-  registrarDesdeEnlace();
+  raiz.querySelector("[data-form-confirmar]").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var campo = e.target.querySelector("#codigo");
+    if (!/^\d{4}$/.test(campo.value)) {
+      error("[data-error-confirmar]", "El código tiene 4 dígitos.");
+      return;
+    }
+    var boton = e.target.querySelector("button[type=submit]");
+    boton.disabled = true;
+    window.TT.post("/autenticador/confirmar", { ticket: ticket, codigo: campo.value })
+      .then(function (r) {
+        if (!r.ok) { error("[data-error-confirmar]", r.error); campo.value = ""; return; }
+        window.clearInterval(relojNuevo);
+        agregar(pendiente);                  // recién confirmada se guarda en el teléfono
+        pendiente = null;
+        ticket = "";
+        mostrarPaso(null);
+        pintar();
+      })
+      .finally(function () { boton.disabled = false; });
+  });
+
+  ticket = leerTicket();
   pintar();
+  if (ticket) { mostrarPaso("activar"); }
   window.setInterval(actualizar, 1000);
 })();

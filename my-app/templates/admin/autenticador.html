@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% from "parciales/iconos.html" import icono, avatar %}
+{% from "parciales/iconos.html" import avatar %}
 {% block titulo %}Autenticador{% endblock %}
 {% block contenido %}
 <div class="encabezado">
   <div>
     <h1>Autenticador de {{ usuario.nombre_usuario }} {{ usuario.apellido_usuario }}</h1>
-    <p>Este código QR se muestra una sola vez. El autenticador anterior del usuario dejó de funcionar.</p>
+    <p>Este código QR vale {{ minutos }} minutos y sirve una sola vez. Solo el dueño de la cuenta puede usarlo.</p>
   </div>
   <a class="boton boton--secundario" href="{{ url_for('admin.usuarios') }}">Listo</a>
 </div>
 
 <div class="rejilla rejilla--formulario">
   <section class="panel">
-    <div class="panel__cabecera"><h2>Registrar en el teléfono</h2></div>
+    <div class="panel__cabecera"><h2>Activar en el teléfono</h2></div>
     <div class="panel__cuerpo qr">
-      <div class="qr__imagen" role="img" aria-label="Código QR del autenticador">{{ qr_svg | safe }}</div>
+      <div class="qr__imagen" role="img" aria-label="Código QR para activar el autenticador">{{ qr_svg | safe }}</div>
       <ol class="pasos">
-        <li>El usuario abre la <strong>cámara</strong> de su teléfono y apunta a este código.</li>
-        <li>Toca el enlace: se abre el <strong>Autenticador TecnoTech</strong> en el navegador y guarda su llave solo en ese teléfono.</li>
-        <li>En el menú del navegador elige <strong>«Agregar a pantalla de inicio»</strong> para tenerlo como una app.</li>
-        <li>En el lector: acerca la tarjeta, escribe el código de 4 dígitos y pulsa <strong>#</strong>. La tecla <strong>*</strong> borra.</li>
+        <li>El usuario abre la <strong>cámara</strong> de su teléfono, apunta a este código y toca el enlace.</li>
+        <li>Escribe su <strong>cédula y contraseña</strong>: así el sistema comprueba que el teléfono es suyo.</li>
+        <li>Escribe el <strong>código de 4 dígitos</strong> que aparece para confirmar. Listo.</li>
+        <li>En el menú del navegador puede elegir <strong>«Agregar a pantalla de inicio»</strong> para tenerlo como una app.</li>
       </ol>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel__cabecera"><h2>Datos de respaldo</h2></div>
+    <div class="panel__cabecera"><h2>Usuario</h2></div>
     <div class="panel__cuerpo formulario">
       <div class="ficha">
         {{ avatar(usuario.nombre_usuario, grande=true) }}
@@ -34,15 +34,8 @@
           <p class="ficha__dato mono">{{ usuario.cedula }}</p>
         </div>
       </div>
-      <div class="campo">
-        <span class="campo__ayuda">Llave para escribir a mano en el autenticador (si la cámara no funciona):</span>
-        <code class="secreto mono">{{ secreto }}</code>
-      </div>
-      <div class="campo">
-        <span class="campo__ayuda">Para apps que permiten 4 dígitos y 120 s (por ejemplo Aegis), use este enlace estándar:</span>
-        <code class="secreto secreto--chico mono">{{ otpauth }}</code>
-      </div>
-      <div class="aviso aviso--info">No comparta ni fotografíe esta pantalla. Si la llave se filtra, genere un autenticador nuevo.</div>
+      <div class="aviso aviso--info">El código QR no contiene la llave. Si otra persona lo escanea, no puede
+        activarlo sin la contraseña del usuario. Su autenticador actual sigue funcionando hasta que confirme el nuevo.</div>
     </div>
   </section>
 </div>

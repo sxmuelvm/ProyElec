@@ -663,9 +663,6 @@ input[type="date"].entrada { min-width: 0; max-width: 100%; display: block; }
 .qr__imagen { width: min(280px, 100%); aspect-ratio: 1; background: var(--blanco); padding: 8px; border: 1px solid var(--borde); border-radius: var(--radio); }
 .qr__imagen svg { width: 100%; height: 100%; display: block; }
 .pasos { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-.secreto { display: block; padding: 10px 12px; background: var(--fondo); border: 1px solid var(--borde); border-radius: var(--radio);
-  font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
-.secreto--chico { font-size: 0.75rem; }
 .entrada--codigo { font-size: 1.75rem; letter-spacing: 0.5em; text-align: center; }
 
 /* ---------------- Autenticador (página del teléfono) ---------------- */
@@ -675,7 +672,6 @@ input[type="date"].entrada { min-width: 0; max-width: 100%; display: block; }
 .autenticador__titulo { margin: 0; text-align: center; font-size: 1.25rem; color: var(--petroleo); }
 .autenticador__texto, .autenticador__pie { margin: 0; color: var(--texto-2); font-size: 0.875rem; text-align: center; }
 .autenticador__pie { font-size: 0.75rem; }
-.autenticador__manual summary { cursor: pointer; color: var(--turquesa); font-weight: 600; margin: 8px 0; }
 .autenticador__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .autenticador__cuenta { border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; display: grid; gap: 8px; }
 .autenticador__nombre { display: flex; justify-content: space-between; gap: 8px; font-size: 0.875rem; color: var(--texto-2); }
@@ -711,3 +707,6 @@ input[type="date"].entrada { min-width: 0; max-width: 100%; display: block; }
   transition: background var(--transicion), border-color var(--transicion);
 }
 .acceso__digitos span.lleno { background: var(--blanco); border-color: var(--blanco); }
+
+/* ---------------- Usuarios desactivados ---------------- */
+.panel__cabecera--seccion { border-top: 1px solid var(--borde); }

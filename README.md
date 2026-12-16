@@ -22,7 +22,7 @@ Ejecute **completos** los dos scripts, **en este orden**:
 
 | Orden | Script | Qué crea |
 |---|---|---|
-| 1 | `database/tecnotech.sql` | Base `tecnotech` (9 tablas y datos iniciales) y el usuario `usuariotec` con permisos mínimos |
+| 1 | `database/tecnotech.sql` | Base `tecnotech` (10 tablas y datos iniciales) y el usuario `usuariotec` con permisos mínimos |
 | 2 | `database/radius.sql` | Base `radius` (tablas de FreeRADIUS para el Wi-Fi) y los permisos de `usuariotec` sobre ella |
 
 `radius.sql` necesita que `usuariotec` ya exista; por eso va segundo. Los dos sirven igual para MariaDB y MySQL 8.
@@ -67,14 +67,15 @@ Abra http://127.0.0.1:5000
 
 ## 2. Usuarios iniciales
 
-Las cédulas son **válidas** (dígito verificador módulo 10), porque el sistema ahora las valida.
+Los integrantes del grupo, con sus cédulas reales (el sistema valida el dígito verificador). Cada uno entra con su propia contraseña; en los scripts solo está el hash bcrypt.
 
-| Rol | Nombre | Cédula | Contraseña | Tarjeta | Salas |
-|---|---|---|---|---|---|
-| Administrador | Samuel Vallejo | 0102030400 | Admin2026* | A1B2C3D4 | Todas |
-| Usuario | Christian Criollo | 0103040507 | Usuario2026* | A3F2C19B | Monitoreo, Servidores, Baterías |
-| Usuario | Félix Ayavaca | 0105060701 | Usuario2026* | 5D7E9F1A | Baterías |
-| Usuario | Edisson Bravo | 0106070808 | Usuario2026* | 7C3E9A12B4D6F8 | Infraestructura |
+| Rol | Nombre | Cédula | Tarjeta (ejemplo) | Salas |
+|---|---|---|---|---|
+| Administrador | Samuel Vallejo | 0107482689 | A1B2C3D4 | Todas |
+| Usuario | Christian Criollo | 0107065617 | A3F2C19B | Monitoreo, Servidores, Baterías |
+| Usuario | Félix Ayavaca | 0107359804 | 5D7E9F1A | Baterías |
+| Usuario | Edisson Bravo | 0151229044 | 7C3E9A12B4D6F8 | Infraestructura |
+| Usuario | Franklin Carreon | 0150321735 | 9B4E2F71 | Monitoreo, Infraestructura |
 
 Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene acceso". Las tarjetas son de ejemplo: registre las suyas con **Usuarios → Editar → Leer con el lector**.
 
@@ -105,9 +106,12 @@ Una tarjeta pasada sin que nadie haya pulsado **Ingresar** no abre nada (LED roj
 
 ### Autenticador propio (2FA_TOTP)
 
-1. El administrador abre **Usuarios → Autenticador** del usuario: se genera una llave nueva y se muestra un **código QR** (una sola vez).
-2. El usuario lo escanea con la cámara del teléfono: se abre `/autenticador` en el navegador, la llave se guarda **solo en ese teléfono** y desde ahí calcula el código sin internet (se puede "Agregar a pantalla de inicio" para usarlo como app).
-3. En el lector: acerca la tarjeta (LED azul), escribe los 4 dígitos y pulsa `#` (`*` borra).
+1. El administrador abre **Usuarios → Autenticador** del usuario y aparece un **código QR**. El QR **no lleva la llave**: lleva una invitación que vale **10 minutos** y sirve **una sola vez**.
+2. El usuario lo escanea con la cámara del teléfono y escribe **su cédula y contraseña**. Solo si son del dueño de la invitación, el servidor entrega la llave a ese teléfono.
+3. El teléfono muestra el primer código y el usuario lo escribe para **confirmar**. Recién ahí se activa (el autenticador anterior deja de servir).
+4. Desde entonces el teléfono muestra un código nuevo cada 2 minutos, sin internet. No hay que volver a escanear; solo si cambia de teléfono o borra los datos del navegador, el administrador genera otro QR.
+
+Si otra persona escanea el QR, no recibe nada sin la contraseña del usuario; 5 intentos fallidos anulan la invitación y cada fallo queda en la auditoría y en el log que lee Fail2Ban. Ni el administrador ve la llave.
 
 Reglas: código de 4 dígitos, cambia cada 120 s, se acepta también el anterior (tolerancia de reloj), **un código no se puede usar dos veces**, y 3 códigos incorrectos bloquean la tarjeta 5 minutos. La llave se guarda cifrada con `CLAVE_CIFRADO` (Fernet) y nunca aparece en logs ni en la auditoría.
 
@@ -124,7 +128,7 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 **Administrador**
 - **Monitoreo:** temperatura, humedad y velocidad del ventilador en vivo, gráfico de las últimas lecturas, estado del lector (con los dígitos que se escriben, opcional para la demostración) y últimos eventos del lector.
 - **Salas:** crear, editar y eliminar (foto obligatoria, PNG o JPG, máximo 2 MB).
-- **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** reemplaza a eliminar: el usuario ya no entra ni al sistema ni al Wi-Fi, pero su historial se conserva.
+- **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** quita el acceso al sistema, a las salas y al Wi-Fi pero conserva el usuario (se puede **Reactivar**); **Eliminar** lo borra para siempre, y sus eventos de auditoría quedan con su nombre y cédula en el detalle. El autenticador se puede **activar** (código QR) o **quitar** desde la misma tabla. No se puede eliminar ni desactivar el propio usuario ni el último administrador. La auditoría y las lecturas de sensores no se borran desde el sistema, porque son el historial.
 - **Accesos:** salas por usuario con fecha desde / hasta.
 - **Generar clave:** solo se usa en el modo `2FA_ADMIN`.
 - **Auditoría:** últimos 200 eventos con filtro por tipo, origen (web, lector, sistema) y texto; muestra quién hizo cada cambio. Incluye los intentos de Wi-Fi registrados por FreeRADIUS.
@@ -216,9 +220,10 @@ El simulador muestra qué haría el LED/servo con cada orden recibida.
 | `rol` | admin, usuario |
 | `area` | Salas del data center |
 | `usuarios` | Datos personales, cédula (única), tarjeta (única, opcional), contraseña bcrypt, rol, `activo`, llave del autenticador (cifrada) y último código usado |
+| `activacion_autenticador` | Invitaciones del QR: hash del ticket, llave pendiente (se borra al confirmar), intentos, vencimiento |
 | `acceso_area` | Usuario / sala / fecha desde / fecha hasta |
 | `claves` | Claves del modo 2FA_ADMIN; `usada_en` marca el único uso |
-| `tipo_evento` | Catálogo de los 34 eventos de auditoría con su categoría |
+| `tipo_evento` | Catálogo de los 39 eventos de auditoría con su categoría |
 | `auditoria` | Evento, usuario afectado, **actor** (quién lo hizo), sala, tarjeta, origen (WEB/RFID/SISTEMA), IP, detalle y fecha |
 | `configuracion` | Una sola fila: modo, umbral, intervalo |
 | `lecturas_ambientales` | Temperatura, humedad, PWM y si estaba en alerta |
@@ -278,8 +283,8 @@ sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload
 - **ProxyFix** (`DETRAS_DE_PROXY=1`) hace que la aplicación vea la IP real del cliente que le pasa nginx; sin eso Fail2Ban bloquearía 127.0.0.1.
 - **Fail2Ban** lee `app.log`. Líneas que cuentan como fallo:
   ```
-  ... WARNING tecnotech.seguridad: LOGIN_FAIL ip=192.168.56.1 cedula='0102030400'
-  ... WARNING tecnotech.seguridad: LOGIN_2FA_FAIL ip=192.168.56.1 cedula='0102030400'
+  ... WARNING tecnotech.seguridad: LOGIN_FAIL ip=192.168.56.1 cedula='0107482689'
+  ... WARNING tecnotech.seguridad: LOGIN_2FA_FAIL ip=192.168.56.1 cedula='0107482689'
   ... WARNING tecnotech.seguridad: ACCESO_FAIL ip=192.168.56.1 motivo=INCORRECTA
   ```
   5 fallos en 10 minutos bloquean la IP 30 minutos. Probar el filtro:

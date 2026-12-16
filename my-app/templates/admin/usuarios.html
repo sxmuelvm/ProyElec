@@ -36,19 +36,30 @@
             <td class="mono">{{ u.cedula }}</td>
             <td class="mono">{{ u.codigo_tarjeta or '—' }}</td>
             <td>{{ 'Administrador' if u.id_rol == 1 else 'Usuario' }}</td>
-            <td>{% if u.tiene_autenticador %}<span class="insignia insignia--vigente">Registrado</span>{% else %}<span class="insignia insignia--usada">Pendiente</span>{% endif %}</td>
+            <td>{% if u.tiene_autenticador %}<span class="insignia insignia--vigente">Activo</span>{% else %}<span class="insignia insignia--usada">Sin activar</span>{% endif %}</td>
             <td>
               <div class="acciones">
                 <a class="boton boton--secundario boton--chico" href="{{ url_for('admin.usuarios', editar=u.id_usuario) }}">Editar</a>
                 <form method="post" action="{{ url_for('admin.autenticador_usuario', id_usuario=u.id_usuario) }}"
-                      data-confirmar="{{ '¿Generar un autenticador nuevo para ' ~ u.nombre_usuario ~ '? El anterior dejará de funcionar.' if u.tiene_autenticador else '' }}">
+                      data-confirmar="{{ '¿Generar un código QR nuevo para ' ~ u.nombre_usuario ~ '? Su autenticador actual sigue funcionando hasta que confirme el nuevo.' if u.tiene_autenticador else '' }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="boton boton--secundario boton--chico" type="submit">Autenticador</button>
+                  <button class="boton boton--secundario boton--chico" type="submit">{{ 'Nuevo QR' if u.tiene_autenticador else 'Activar autenticador' }}</button>
                 </form>
+                {% if u.tiene_autenticador %}
+                <form method="post" action="{{ url_for('admin.quitar_autenticador', id_usuario=u.id_usuario) }}"
+                      data-confirmar="¿Desactivar el autenticador de {{ u.nombre_usuario }}? Su código dejará de servir hasta que active uno nuevo.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--secundario boton--chico" type="submit">Quitar autenticador</button>
+                </form>
+                {% endif %}
                 {% if u.id_usuario != sesion_id %}
-                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Desactivar a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? Pierde sus salas, su tarjeta, su autenticador y el Wi-Fi; su historial se conserva.">
+                <form method="post" action="{{ url_for('admin.desactivar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Desactivar a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? Pierde sus salas, su tarjeta, su autenticador y el Wi-Fi; su historial se conserva y se puede reactivar.">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="boton boton--peligro boton--chico" type="submit">Desactivar</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar para siempre a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? Se borran sus salas y su acceso Wi-Fi. No se puede deshacer.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
                 </form>
                 {% endif %}
               </div>
@@ -60,6 +71,35 @@
         </tbody>
       </table>
     </div>
+    {% if inactivos %}
+    <div class="panel__cabecera panel__cabecera--seccion"><h2>Usuarios desactivados</h2></div>
+    <div class="tabla-contenedor">
+      <table class="tabla">
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Cédula</th><th scope="col">Rol</th><th scope="col"><span class="sr">Acciones</span></th></tr></thead>
+        <tbody>
+        {% for u in inactivos %}
+          <tr>
+            <td><strong>{{ u.nombre_usuario }} {{ u.apellido_usuario }}</strong><span class="tabla__sub">{{ u.correo }}</span></td>
+            <td class="mono">{{ u.cedula }}</td>
+            <td>{{ 'Administrador' if u.id_rol == 1 else 'Usuario' }}</td>
+            <td>
+              <div class="acciones">
+                <form method="post" action="{{ url_for('admin.reactivar_usuario', id_usuario=u.id_usuario) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--secundario boton--chico" type="submit">Reactivar</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar para siempre a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? No se puede deshacer.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
   </section>
 
   {% if mostrar_formulario %}

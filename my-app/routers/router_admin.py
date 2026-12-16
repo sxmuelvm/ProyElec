@@ -3,7 +3,7 @@ configuración y auditoría)."""
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import config
-from controllers import (acceso_controller, area_controller, clave_controller,
+from controllers import (acceso_controller, area_controller, autenticador_controller, clave_controller,
                          configuracion_controller, usuario_controller)
 from models import auditoria_model, clave_model, lectura_model
 from seguridad.decoradores import rol_requerido
@@ -60,6 +60,7 @@ def usuarios():
     else:
         lista, aviso = usuario_controller.listar(), ""
     return render_template("admin/usuarios.html", usuarios=lista, q=q, aviso=aviso,
+                           inactivos=usuario_controller.listar_inactivos(),
                            usuario=usuario, nuevo=request.args.get("nuevo") == "1",
                            datos=None, errores={})
 
@@ -72,7 +73,8 @@ def guardar_usuario():
     if errores:
         usuario = usuario_controller.obtener(id_usuario) if id_usuario else None
         return render_template("admin/usuarios.html", usuarios=usuario_controller.listar(), q="",
-                               aviso="", usuario=usuario, nuevo=id_usuario is None,
+                               aviso="", inactivos=usuario_controller.listar_inactivos(),
+                               usuario=usuario, nuevo=id_usuario is None,
                                datos=datos, errores=errores), 422
     if id_usuario == session["id_usuario"]:
         session["nombre"] = f'{datos["nombre"]} {datos["apellido"]}'
@@ -80,20 +82,46 @@ def guardar_usuario():
     return redirect(url_for("admin.usuarios"))
 
 
+def _resultado(error, mensaje):
+    flash(error or mensaje, "error" if error else "exito")
+    return redirect(url_for("admin.usuarios"))
+
+
+@bp.post("/usuarios/<int:id_usuario>/desactivar")
+@rol_requerido("admin")
+def desactivar_usuario(id_usuario):
+    """Baja lógica: el usuario no entra, pero su historial se conserva."""
+    return _resultado(usuario_controller.desactivar(id_usuario, session["id_usuario"]),
+                      "Usuario desactivado. Su historial se conserva en la auditoría.")
+
+
+@bp.post("/usuarios/<int:id_usuario>/reactivar")
+@rol_requerido("admin")
+def reactivar_usuario(id_usuario):
+    return _resultado(usuario_controller.reactivar(id_usuario),
+                      "Usuario reactivado. Asígnele salas en Accesos y, para el Wi-Fi, escriba una "
+                      "contraseña nueva en Editar.")
+
+
 @bp.post("/usuarios/<int:id_usuario>/eliminar")
 @rol_requerido("admin")
 def eliminar_usuario(id_usuario):
-    """Desactiva al usuario (baja lógica): conserva su historial en la auditoría."""
-    error = usuario_controller.eliminar(id_usuario, session["id_usuario"])
-    flash(error or "Usuario desactivado. Su historial se conserva en la auditoría.", "error" if error else "exito")
-    return redirect(url_for("admin.usuarios"))
+    """Borra al usuario para siempre."""
+    return _resultado(usuario_controller.eliminar(id_usuario, session["id_usuario"]), "Usuario eliminado.")
+
+
+@bp.post("/usuarios/<int:id_usuario>/autenticador/quitar")
+@rol_requerido("admin")
+def quitar_autenticador(id_usuario):
+    return _resultado(autenticador_controller.quitar(id_usuario),
+                      "Autenticador desactivado. El usuario necesitará un código QR nuevo.")
 
 
 @bp.post("/usuarios/<int:id_usuario>/autenticador")
 @rol_requerido("admin")
 def autenticador_usuario(id_usuario):
-    """Genera la semilla del autenticador y muestra el QR UNA sola vez."""
-    datos = usuario_controller.registrar_autenticador(id_usuario, request.host_url)
+    """Muestra el código QR para que el usuario active su autenticador en el teléfono."""
+    datos = autenticador_controller.generar_invitacion(id_usuario, request.host_url)
     if datos is None:
         abort(404)
     respuesta = render_template("admin/autenticador.html", **datos)

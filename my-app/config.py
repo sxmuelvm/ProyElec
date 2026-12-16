@@ -31,6 +31,8 @@ TOTP_INTERVALO = 120                  # segundos que dura cada código
 TOTP_EMISOR = "TecnoTech"
 INTENTOS_TOTP = 3                     # códigos erróneos antes de bloquear la tarjeta
 BLOQUEO_TOTP_MIN = 5                  # minutos de bloqueo tras agotar los intentos
+ACTIVACION_MIN = 10                   # minutos que vale el código QR para activar el autenticador
+INTENTOS_ACTIVACION = 5               # fallos antes de anular ese código QR
 
 # ---- Lector físico (Arduino) ----
 VENTANA_CODIGO_SEG = 30               # tiempo para escribir el código tras pasar la tarjeta

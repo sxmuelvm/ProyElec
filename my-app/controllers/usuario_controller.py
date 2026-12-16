@@ -1,8 +1,8 @@
 """Controlador: CRUD de usuarios, búsqueda por cédula o nombre y registro del autenticador."""
 import config
 from conexion.conexionBD import sesion
-from models import usuario_model
-from seguridad import cifrado, contrasenas, totp, validaciones
+from models import auditoria_model, usuario_model
+from seguridad import contrasenas, validaciones
 from servicios import radius
 
 
@@ -91,8 +91,12 @@ def guardar(formulario, id_usuario=None):
     return {}, datos
 
 
-def eliminar(id_usuario, id_sesion):
-    """Desactiva al usuario (baja lógica). Devuelve None si se desactivó o el motivo por el que no."""
+def listar_inactivos():
+    return usuario_model.listar_inactivos()
+
+
+def desactivar(id_usuario, id_sesion):
+    """Baja lógica: conserva su historial. Devuelve None si se desactivó o el motivo por el que no."""
     if id_usuario == id_sesion:
         return "No puede desactivar su propio usuario."
     usuario = usuario_model.obtener(id_usuario)
@@ -106,21 +110,29 @@ def eliminar(id_usuario, id_sesion):
     return None
 
 
-# ---------------- Autenticador (2FA TOTP) ----------------
-def registrar_autenticador(id_usuario, base_url):
-    """Genera una semilla nueva (invalida la anterior) y devuelve los datos para mostrar el QR
-    UNA sola vez: {usuario, url, qr_svg, secreto, otpauth}. None si el usuario no existe."""
-    usuario = usuario_model.obtener(id_usuario)
+def reactivar(id_usuario):
+    """Vuelve a habilitar a un usuario desactivado. Devuelve None o el motivo del error."""
+    usuario = usuario_model.obtener_cualquiera(id_usuario)
+    if usuario is None or usuario["activo"]:
+        return "El usuario no existe o ya está activo."
+    with sesion():
+        usuario_model.reactivar(id_usuario)
+        radius.guardar_usuario(usuario["cedula"], usuario["id_rol"])   # el Wi-Fi vuelve con una contraseña nueva
+    return None
+
+
+def eliminar(id_usuario, id_sesion):
+    """Borra al usuario para siempre. Devuelve None o el motivo por el que no se puede."""
+    if id_usuario == id_sesion:
+        return "No puede eliminar su propio usuario."
+    usuario = usuario_model.obtener_cualquiera(id_usuario)
     if usuario is None:
-        return None
-    secreto = totp.nuevo_secreto()
-    usuario_model.guardar_totp(id_usuario, cifrado.cifrar(secreto))
-    nombre = f'{usuario["nombre_usuario"]} {usuario["apellido_usuario"]}'
-    url = totp.url_registro(config.URL_PUBLICA or base_url, secreto, usuario["cedula"], nombre)
-    return {
-        "usuario": usuario,
-        "url": url,
-        "qr_svg": totp.qr_svg(url),
-        "secreto": " ".join(secreto[i:i + 4] for i in range(0, len(secreto), 4)),
-        "otpauth": totp.uri_otpauth(secreto, usuario["cedula"]),
-    }
+        return "El usuario no existe."
+    if usuario["activo"] and usuario["id_rol"] == 1 and usuario_model.contar_admins() <= 1:
+        return "Debe quedar al menos un administrador."
+    with sesion():
+        auditoria_model.registrar("USUARIO_ELIMINADO", "WEB", detalle=(
+            f'{usuario["nombre_usuario"]} {usuario["apellido_usuario"]} · cédula {usuario["cedula"]}'))
+        usuario_model.eliminar(id_usuario)
+        radius.eliminar_usuario(usuario["cedula"])
+    return None

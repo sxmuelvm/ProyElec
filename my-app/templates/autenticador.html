@@ -1,3 +1,4 @@
+{% from "parciales/iconos.html" import ver_clave %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,6 +7,7 @@
   <meta name="theme-color" content="#14252B">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Autenticador · TecnoTech Ecuador</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
@@ -16,29 +18,49 @@
     <h1 class="autenticador__titulo">Autenticador</h1>
 
     <section class="oculto" data-vacio>
-      <p class="autenticador__texto">Este teléfono aún no tiene una llave. Pida al administrador que genere su autenticador
-        y escanee el código QR con la cámara.</p>
-      <details class="autenticador__manual">
-        <summary>Ingresar la llave a mano</summary>
-        <form class="formulario" data-manual novalidate>
-          <div class="campo">
-            <label for="cedula">Cédula</label>
-            <input class="entrada mono" id="cedula" inputmode="numeric" maxlength="10" data-filtro="digitos" required>
+      <p class="autenticador__texto">Este teléfono aún no tiene una llave. Pida al administrador su código QR
+        y escanéelo con la cámara.</p>
+    </section>
+
+    <section class="oculto" data-activar>
+      <p class="autenticador__texto">Para recibir su llave, confirme que es usted.</p>
+      <form class="formulario" data-form-activar novalidate>
+        <div class="campo">
+          <label for="cedula">Cédula</label>
+          <input class="entrada mono" id="cedula" name="cedula" inputmode="numeric" maxlength="10"
+                 autocomplete="username" data-filtro="digitos" required>
+        </div>
+        <div class="campo">
+          <label for="password">Contraseña</label>
+          <div class="con-ojo">
+            <input class="entrada" id="password" name="password" type="password" maxlength="64"
+                   autocomplete="current-password" required>
+            {{ ver_clave() }}
           </div>
-          <div class="campo">
-            <label for="llave">Llave</label>
-            <input class="entrada mono" id="llave" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-          </div>
-          <p class="campo__error oculto" data-manual-error></p>
-          <button class="boton boton--ancho" type="submit">Guardar</button>
-        </form>
-      </details>
+        </div>
+        <p class="campo__error oculto" data-error-activar role="alert"></p>
+        <button class="boton boton--ancho" type="submit">Continuar</button>
+      </form>
+    </section>
+
+    <section class="oculto" data-confirmar>
+      <p class="autenticador__texto">Este es su código. Escríbalo abajo para confirmar que funciona.</p>
+      <div class="autenticador__codigo mono" data-codigo-nuevo aria-live="polite">----</div>
+      <form class="formulario" data-form-confirmar novalidate>
+        <div class="campo">
+          <label for="codigo">Código</label>
+          <input class="entrada entrada--codigo mono" id="codigo" inputmode="numeric" maxlength="4"
+                 autocomplete="one-time-code" data-filtro="digitos" required>
+        </div>
+        <p class="campo__error oculto" data-error-confirmar role="alert"></p>
+        <button class="boton boton--ancho" type="submit">Confirmar</button>
+      </form>
     </section>
 
     <section class="oculto" data-cuentas>
       <ul class="autenticador__lista" data-lista></ul>
-      <p class="autenticador__texto">En el lector: acerque la tarjeta, escriba el código y pulse <strong>#</strong>.
-        La tecla <strong>*</strong> borra.</p>
+      <p class="autenticador__texto">Use este código al entrar a una sala: acerque su tarjeta al lector, escriba el código
+        en el teclado y pulse <strong>#</strong> (<strong>*</strong> borra). Si es administrador, también se lo pide al iniciar sesión.</p>
     </section>
 
     <p class="autenticador__pie">La llave se guarda solo en este teléfono y el código se calcula aquí, sin internet.</p>

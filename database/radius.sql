@@ -149,16 +149,18 @@ INSERT INTO radgroupreply (groupname, attribute, op, value) VALUES
 -- Credenciales Wi-Fi: usuario = cédula; contraseña = la misma de la aplicación,
 -- guardada como NT-Password (el protocolo MSCHAPv2 no admite bcrypt).
 INSERT INTO radcheck (username, attribute, op, value) VALUES
-('0102030400', 'NT-Password', ':=', 'FBD630C38B8775B2F32CF3DE597C61C4'),
-('0103040507', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031'),
-('0105060701', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031'),
-('0106070808', 'NT-Password', ':=', '6FAA5ABCDFBC0F8AFE9BDD94F5C7E031');
+('0107482689', 'NT-Password', ':=', '9D3D83C824A9C4F521FD73260CA29875'),
+('0107065617', 'NT-Password', ':=', '0D04D1A4FDD4E8E2270B852A6EE7E5D1'),
+('0107359804', 'NT-Password', ':=', 'EA07E9B963F9425D5870C55D4D5735C5'),
+('0151229044', 'NT-Password', ':=', 'D1C729DCA9605D61FA3FBBF92A98C411'),
+('0150321735', 'NT-Password', ':=', 'AB4862B8E107EAF3B9112428AC27D492');
 
 INSERT INTO radusergroup (username, groupname, priority) VALUES
-('0102030400', 'administradores', 1),
-('0103040507', 'usuarios', 1),
-('0105060701', 'usuarios', 1),
-('0106070808', 'usuarios', 1);
+('0107482689', 'administradores', 1),
+('0107065617', 'usuarios', 1),
+('0107359804', 'usuarios', 1),
+('0151229044', 'usuarios', 1),
+('0150321735', 'usuarios', 1);
 
 -- ========== 4. PERMISOS DE LA APLICACIÓN ==========
 -- usuariotec solo puede escribir las credenciales y leer los intentos de conexión.

@@ -7,7 +7,7 @@ import io
 import secrets
 import struct
 import time
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 import qrcode
 import qrcode.image.svg
@@ -57,19 +57,10 @@ def segundos_restantes():
     return config.TOTP_INTERVALO - int(time.time()) % config.TOTP_INTERVALO
 
 
-def url_registro(base_url, secreto, cedula, nombre):
-    """Enlace al autenticador propio. La semilla va en el fragmento (#...), que el navegador
-    nunca envía al servidor: queda solo en el teléfono del usuario."""
-    fragmento = (f"s={quote(secreto)}&u={quote(cedula)}&n={quote(nombre)}"
-                 f"&d={config.TOTP_DIGITOS}&p={config.TOTP_INTERVALO}&e={quote(config.TOTP_EMISOR)}")
-    return f"{base_url.rstrip('/')}/autenticador#{fragmento}"
-
-
-def uri_otpauth(secreto, cedula):
-    """URI estándar otpauth:// (para apps que permiten 4 dígitos y 120 s, como Aegis)."""
-    parametros = urlencode({"secret": secreto, "issuer": config.TOTP_EMISOR, "algorithm": "SHA1",
-                            "digits": config.TOTP_DIGITOS, "period": config.TOTP_INTERVALO})
-    return f"otpauth://totp/{quote(config.TOTP_EMISOR)}:{quote(cedula)}?{parametros}"
+def url_activacion(base_url, ticket):
+    """Enlace del código QR. Lleva solo el ticket de activación (nunca la llave), en el
+    fragmento (#...), que el navegador no envía en la petición ni guarda en los logs."""
+    return f"{base_url.rstrip('/')}/autenticador#t={quote(ticket)}"
 
 
 def qr_svg(texto):

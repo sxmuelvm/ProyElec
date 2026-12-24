@@ -220,10 +220,10 @@ VALUES (1, '2FA_TOTP', 32.0, 60);
 -- Las tarjetas son de ejemplo; cada uno registra la suya con "Leer con el lector".
 INSERT INTO usuarios (id_usuario, cedula, nombre_usuario, apellido_usuario, correo, codigo_tarjeta, password, id_rol) VALUES
 (1, '0107482689', 'Samuel',    'Vallejo', 'samuel.vallejo@ucuenca.edu.ec',     'A1B2C3D4',       '$2b$12$lPZQc0KOANFgjNpkbCjo8uFvEDZbOXsQjawrnHZjn810L6ksUkr5O', 1),
-(2, '0107065617', 'Christian', 'Criollo', 'christian.criollo06@ucuenca.edu.ec', 'A3F2C19B',       '$2b$12$Zde1AJBSjnU6as5xY/hLf.Aaj4zpxO.oYOs4WghvzPtZT1SxiOyBS', 2),
-(3, '0107359804', 'Félix',     'Ayavaca', 'felix.ayavaca@ucuenca.edu.ec',      '5D7E9F1A',       '$2b$12$kwh5n/ZXEmT8QLBswC5MsemlAqbfVynj15M6RQX.joyna3yX7iAuS', 2),
-(4, '0151229044', 'Edisson',   'Bravo',   'edisson.bravo@ucuenca.edu.ec',      '7C3E9A12B4D6F8', '$2b$12$WBeBJqT6X8PzHrprQEqWCO80MBlSEUbsAkT9NYX5P1OEAvitURhP.', 2),
-(5, '0150321735', 'Franklin',  'Carreon', 'franklin.carrion@ucuenca.edu.ec',   '9B4E2F71',       '$2b$12$/3a2zXCCpKhCNzUZ95udEe0e9XrAH3KNUrOuakLqJDmwB8Xa0.V3S', 2);
+(2, '0107065617', 'Christian', 'Criollo', 'christian.criollo06@ucuenca.edu.ec', '4DA6CB01',       '$2b$12$Zde1AJBSjnU6as5xY/hLf.Aaj4zpxO.oYOs4WghvzPtZT1SxiOyBS', 2),
+(3, '0107359804', 'Félix',     'Ayavaca', 'felix.ayavaca@ucuenca.edu.ec',      '6EDB4906',       '$2b$12$kwh5n/ZXEmT8QLBswC5MsemlAqbfVynj15M6RQX.joyna3yX7iAuS', 2),
+(4, '0151229044', 'Edisson',   'Bravo',   'edisson.bravo@ucuenca.edu.ec',      '6D263103',       '$2b$12$WBeBJqT6X8PzHrprQEqWCO80MBlSEUbsAkT9NYX5P1OEAvitURhP.', 2),
+(5, '0150321735', 'Franklin',  'Carreon', 'franklin.carrion@ucuenca.edu.ec',   'D4CD1B06',       '$2b$12$/3a2zXCCpKhCNzUZ95udEe0e9XrAH3KNUrOuakLqJDmwB8Xa0.V3S', 2);
 
 -- Cada usuario puede tener una o varias salas (el administrador tiene todas y no necesita filas).
 -- Nadie tiene todas: así se puede demostrar el mensaje "No tiene acceso".

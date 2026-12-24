@@ -72,12 +72,12 @@ Los integrantes del grupo, con sus cédulas reales (el sistema valida el dígito
 | Rol | Nombre | Cédula | Tarjeta (ejemplo) | Salas |
 |---|---|---|---|---|
 | Administrador | Samuel Vallejo | 0107482689 | A1B2C3D4 | Todas |
-| Usuario | Christian Criollo | 0107065617 | A3F2C19B | Monitoreo, Servidores, Baterías |
-| Usuario | Félix Ayavaca | 0107359804 | 5D7E9F1A | Baterías |
-| Usuario | Edisson Bravo | 0151229044 | 7C3E9A12B4D6F8 | Infraestructura |
-| Usuario | Franklin Carreon | 0150321735 | 9B4E2F71 | Monitoreo, Infraestructura |
+| Usuario | Christian Criollo | 0107065617 | 4DA6CB01 | Monitoreo, Servidores, Baterías |
+| Usuario | Félix Ayavaca | 0107359804 | 6EDB4906 | Baterías |
+| Usuario | Edisson Bravo | 0151229044 | 6D263103 | Infraestructura |
+| Usuario | Franklin Carreon | 0150321735 | D4CD1B06 | Monitoreo, Infraestructura |
 
-Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene acceso". Las tarjetas son de ejemplo: registre las suyas con **Usuarios → Editar → Leer con el lector**.
+Ningún usuario tiene todas las salas, para poder demostrar el mensaje "No tiene acceso". Las tarjetas de los usuarios son las capturadas con el lector; puede registrar otras con **Usuarios → Editar → Leer con el lector**.
 
 ---
 
@@ -205,7 +205,7 @@ python herramientas\simulador_arduino.py
 En el `.env`: `SERIAL_PUERTO=socket://127.0.0.1:7777` y en otra terminal `cd my-app` + `python run.py`. En la consola del simulador:
 
 ```
-t A3F2C19B     pasa la tarjeta de Christian
+t 4DA6CB01     pasa la tarjeta de Christian
 k 1234#        escribe 1234 y envía
 temp 33.5      fija la temperatura (prueba la alerta)
 ```

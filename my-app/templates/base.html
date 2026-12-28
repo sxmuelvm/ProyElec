@@ -50,7 +50,7 @@
       </button>
       {% endif %}
       {% include "parciales/notificaciones.html" %}
-      <span class="barra__usuario">{{ sesion_nombre }}</span>
+      <span class="barra__usuario">{{ avatar(sesion_nombre or "?") }}<span class="barra__datos"><span class="barra__nombre">{{ sesion_nombre }}</span><span class="barra__rol">{{ 'Administrador' if es_admin else 'Usuario' }}</span></span></span>
     </header>
 
     <main class="contenido" id="contenido">
@@ -58,7 +58,7 @@
         {% if mensajes %}
         <div class="avisos" role="status">
           {% for categoria, mensaje in mensajes %}
-          <div class="aviso aviso--{{ 'exito' if categoria == 'exito' else 'error' }}">{{ mensaje }}</div>
+          <div class="aviso aviso--{{ 'exito' if categoria == 'exito' else 'error' }}">{{ icono('info' if categoria == 'exito' else 'alerta') }}<span>{{ mensaje }}</span></div>
           {% endfor %}
         </div>
         {% endif %}

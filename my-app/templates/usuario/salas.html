@@ -2,22 +2,30 @@
 {% from "parciales/iconos.html" import icono %}
 {% block titulo %}{{ 'Ingresar a sala' if es_admin else 'Salas' }}{% endblock %}
 {% block contenido %}
-<h1 class="sr">{{ 'Ingresar a sala' if es_admin else 'Salas' }}</h1>
+<div class="encabezado">
+  <div>
+    <h1>{{ 'Ingresar a sala' if es_admin else 'Salas' }}</h1>
+    <p>Elija la sala y pase su tarjeta para ingresar.</p>
+  </div>
+</div>
 
 <div class="salas">
   {% for s in salas %}
   <article class="sala">
-    {% if s.foto %}
-      <img class="sala__foto" src="{{ url_for('static', filename=s.foto, v=s.foto_v) }}" alt="" width="480" height="360" loading="lazy">
-    {% else %}
-      <div class="sala__foto sala__foto--vacia">{{ icono('imagen') }}</div>
-    {% endif %}
+    <div class="sala__media">
+      {% if s.foto %}
+        <img class="sala__foto" src="{{ url_for('static', filename=s.foto, v=s.foto_v) }}" alt="" width="480" height="300" loading="lazy">
+      {% else %}
+        <div class="sala__foto sala__foto--vacia">{{ icono('imagen') }}</div>
+      {% endif %}
+      {% if s.ubicacion_area %}<span class="sala__chip sala__chip--ubicacion">{{ icono('ubicacion') }}{{ s.ubicacion_area }}</span>{% endif %}
+    </div>
     <div class="sala__cuerpo">
       <h2 class="sala__nombre">{{ s.nombre_area }}</h2>
-      <p class="sala__descripcion">{{ s.descripcion_area or '' }}{% if s.ubicacion_area %} · {{ s.ubicacion_area }}{% endif %}</p>
+      <p class="sala__descripcion">{{ s.descripcion_area or '' }}</p>
     </div>
     <div class="sala__pie">
-      <a class="boton" href="{{ url_for('usuario.acceso', id_area=s.id_area) }}">Ingresar</a>
+      <a class="boton" href="{{ url_for('usuario.acceso', id_area=s.id_area) }}">Ingresar{{ icono('flecha') }}</a>
     </div>
   </article>
   {% endfor %}

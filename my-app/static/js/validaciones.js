@@ -61,6 +61,40 @@
     }
   });
 
+  /* ---- Aviso de Bloq Mayús en campos de contraseña ---- */
+  document.querySelectorAll("[data-mayusculas]").forEach(function (campo) {
+    var aviso = document.getElementById(campo.getAttribute("data-mayusculas"));
+    if (!aviso) { return; }
+    function revisar(evento) {
+      if (evento.getModifierState) { aviso.classList.toggle("oculto", !evento.getModifierState("CapsLock")); }
+    }
+    campo.addEventListener("keydown", revisar);
+    campo.addEventListener("keyup", revisar);
+    campo.addEventListener("blur", function () { aviso.classList.add("oculto"); });
+  });
+
+  /* ---- Estado "enviando": evita el doble envío y muestra que se está procesando ---- */
+  document.querySelectorAll("form[data-enviando]").forEach(function (formulario) {
+    var boton = formulario.querySelector('button[type="submit"]');
+    if (!boton) { return; }
+    var original = boton.innerHTML;
+    formulario.addEventListener("submit", function () {
+      boton.disabled = true;
+      boton.setAttribute("aria-busy", "true");
+      boton.textContent = "";
+      var giro = document.createElement("span");
+      giro.className = "boton__giro";
+      giro.setAttribute("aria-hidden", "true");
+      boton.appendChild(giro);
+      boton.appendChild(document.createTextNode(formulario.getAttribute("data-enviando")));
+    });
+    window.addEventListener("pageshow", function () {
+      boton.disabled = false;
+      boton.removeAttribute("aria-busy");
+      boton.innerHTML = original;
+    });
+  });
+
   /* ---- Menú móvil ---- */
   var botonMenu = document.querySelector("[data-menu-boton]");
   var menu = document.getElementById("menu");

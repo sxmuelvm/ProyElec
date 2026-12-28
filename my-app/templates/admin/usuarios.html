@@ -57,10 +57,6 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="boton boton--peligro boton--chico" type="submit">Desactivar</button>
                 </form>
-                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar para siempre a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? Se borran sus salas y su acceso Wi-Fi. No se puede deshacer.">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
-                </form>
                 {% endif %}
               </div>
             </td>
@@ -87,10 +83,6 @@
                 <form method="post" action="{{ url_for('admin.reactivar_usuario', id_usuario=u.id_usuario) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="boton boton--secundario boton--chico" type="submit">Reactivar</button>
-                </form>
-                <form method="post" action="{{ url_for('admin.eliminar_usuario', id_usuario=u.id_usuario) }}" data-confirmar="¿Eliminar para siempre a {{ u.nombre_usuario }} {{ u.apellido_usuario }}? No se puede deshacer.">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="boton boton--peligro boton--chico" type="submit">Eliminar</button>
                 </form>
               </div>
             </td>

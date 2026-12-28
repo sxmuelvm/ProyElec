@@ -47,3 +47,27 @@ def eliminar(id_acceso):
 
 def salas_de(id_usuario):
     return acceso_model.de_usuario(id_usuario)
+
+
+def obtener(id_acceso):
+    return acceso_model.obtener(id_acceso)
+
+
+def editar(id_acceso, formulario):
+    """Edita solo el período del acceso. Devuelve (errores, datos)."""
+    datos = {k: (formulario.get(k) or "").strip() for k in ("fecha_desde", "fecha_hasta")}
+    errores = {}
+    desde = validaciones.fecha(datos["fecha_desde"])
+    hasta = validaciones.fecha(datos["fecha_hasta"])
+    if desde is None:
+        errores["fecha_desde"] = "Indique la fecha desde."
+    if hasta is None:
+        errores["fecha_hasta"] = "Indique la fecha hasta."
+    elif desde and hasta < desde:
+        errores["fecha_hasta"] = "La fecha hasta no puede ser anterior a la fecha desde."
+    if errores:
+        return errores, datos
+    if not acceso_model.editar(id_acceso, desde, hasta):
+        errores["fecha_desde"] = "El acceso no existe."
+        return errores, datos
+    return {}, datos

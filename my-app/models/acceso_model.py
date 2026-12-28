@@ -55,3 +55,25 @@ def eliminar(id_acceso):
             return 0
         s.delete(acceso)
         return 1
+
+
+def obtener(id_acceso):
+    """Un acceso por id, con usuario y sala, para el formulario de edición."""
+    consulta = (select(AccesoArea.id_acceso_area, AccesoArea.id_usuario, AccesoArea.id_area,
+                       Usuario.cedula, Usuario.nombre_usuario, Usuario.apellido_usuario,
+                       Area.nombre_area, AccesoArea.fecha_desde, AccesoArea.fecha_hasta, _ESTADO)
+                .join(Usuario, Usuario.id_usuario == AccesoArea.id_usuario)
+                .join(Area, Area.id_area == AccesoArea.id_area)
+                .where(AccesoArea.id_acceso_area == id_acceso))
+    resultado = filas(Sesion().execute(consulta))
+    return resultado[0] if resultado else None
+
+
+def editar(id_acceso, desde, hasta):
+    """Cambia solo el período de un acceso existente."""
+    with sesion() as s:
+        acceso = s.get(AccesoArea, id_acceso)
+        if acceso is None:
+            return 0
+        acceso.fecha_desde, acceso.fecha_hasta = desde, hasta
+        return 1

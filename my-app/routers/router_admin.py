@@ -132,14 +132,18 @@ def autenticador_usuario(id_usuario):
 @bp.get("/accesos")
 @rol_requerido("admin")
 def accesos():
-    return _pantalla_accesos(None, {}, nuevo=request.args.get("nuevo") == "1")
+    id_editar = request.args.get("editar", type=int)
+    editar = acceso_controller.obtener(id_editar) if id_editar else None
+    if id_editar and editar is None:
+        abort(404)
+    return _pantalla_accesos(None, {}, nuevo=request.args.get("nuevo") == "1", editar=editar)
 
 
-def _pantalla_accesos(datos, errores, estado=200, nuevo=True):
+def _pantalla_accesos(datos, errores, estado=200, nuevo=True, editar=None):
     usuarios = [u for u in usuario_controller.listar() if u["id_rol"] == 2]
     return render_template("admin/accesos.html", accesos=acceso_controller.listar(),
                            usuarios=usuarios, salas=area_controller.listar(),
-                           nuevo=nuevo, datos=datos, errores=errores), estado
+                           nuevo=nuevo, datos=datos, errores=errores, editar=editar), estado
 
 
 @bp.post("/accesos/asignar")
@@ -157,6 +161,19 @@ def asignar_acceso():
 def eliminar_acceso(id_acceso):
     error = acceso_controller.eliminar(id_acceso)
     flash(error or "Acceso eliminado.", "error" if error else "exito")
+    return redirect(url_for("admin.accesos"))
+
+
+@bp.post("/accesos/<int:id_acceso>/editar")
+@rol_requerido("admin")
+def editar_acceso(id_acceso):
+    errores, datos = acceso_controller.editar(id_acceso, request.form)
+    if errores:
+        acceso = acceso_controller.obtener(id_acceso)
+        if acceso is None:
+            abort(404)
+        return _pantalla_accesos(datos, errores, 422, nuevo=False, editar=acceso)
+    flash("Acceso actualizado.", "exito")
     return redirect(url_for("admin.accesos"))
 
 

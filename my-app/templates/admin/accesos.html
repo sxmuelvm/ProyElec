@@ -3,7 +3,8 @@
 {% block titulo %}Accesos{% endblock %}
 {% block contenido %}
 {% set v = datos or {} %}
-{% set mostrar_formulario = nuevo or errores %}
+{% set modo_editar = editar is defined and editar %}
+{% set mostrar_formulario = nuevo or errores or modo_editar %}
 <div class="encabezado">
   <div>
     <h1>Accesos</h1>
@@ -27,10 +28,13 @@
             <td>{{ a.fecha_hasta.strftime('%d/%m/%Y') }}</td>
             <td><span class="insignia insignia--{{ a.estado | lower }}">{{ a.estado }}</span></td>
             <td>
-              <form method="post" action="{{ url_for('admin.eliminar_acceso', id_acceso=a.id_acceso_area) }}" data-confirmar="¿Quitar el acceso de {{ a.nombre_usuario }} a la {{ a.nombre_area }}?">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="boton boton--peligro boton--chico" type="submit">Quitar</button>
-              </form>
+              <div class="acciones">
+                <a class="boton boton--secundario boton--chico" href="{{ url_for('admin.accesos', editar=a.id_acceso_area) }}">Editar</a>
+                <form method="post" action="{{ url_for('admin.eliminar_acceso', id_acceso=a.id_acceso_area) }}" data-confirmar="¿Quitar el acceso de {{ a.nombre_usuario }} a la {{ a.nombre_area }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="boton boton--peligro boton--chico" type="submit">Quitar</button>
+                </form>
+              </div>
             </td>
           </tr>
         {% else %}
@@ -43,9 +47,19 @@
 
   {% if mostrar_formulario %}
   <section class="panel">
-    <div class="panel__cabecera"><h2>Nuevo acceso</h2></div>
-    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.asignar_acceso') }}" novalidate>
+    <div class="panel__cabecera"><h2>{{ 'Editar acceso' if modo_editar else 'Nuevo acceso' }}</h2></div>
+    <form class="panel__cuerpo formulario" method="post" action="{{ url_for('admin.editar_acceso', id_acceso=editar.id_acceso_area) if modo_editar else url_for('admin.asignar_acceso') }}" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if modo_editar %}
+      <div class="campo">
+        <label>Usuario</label>
+        <p class="dato-fijo">{{ editar.apellido_usuario }} {{ editar.nombre_usuario }} · <span class="mono">{{ editar.cedula }}</span></p>
+      </div>
+      <div class="campo">
+        <label>Sala</label>
+        <p class="dato-fijo">{{ editar.nombre_area }}</p>
+      </div>
+      {% else %}
       <div class="campo">
         <label for="id_usuario">Usuario</label>
         <select class="selector" id="id_usuario" name="id_usuario" required{{ invalido(errores, 'id_usuario') }}>
@@ -66,20 +80,21 @@
         </select>
         {{ error_campo(errores, 'id_area') }}
       </div>
+      {% endif %}
       <div class="formulario__fila formulario__fila--2">
         <div class="campo">
           <label for="fecha_desde">Desde</label>
-          <input class="entrada" id="fecha_desde" name="fecha_desde" type="date" required value="{{ v.get('fecha_desde', '') }}"{{ invalido(errores, 'fecha_desde') }}>
+          <input class="entrada" id="fecha_desde" name="fecha_desde" type="date" required value="{{ v.get('fecha_desde') or (editar.fecha_desde.strftime('%Y-%m-%d') if modo_editar else '') }}"{{ invalido(errores, 'fecha_desde') }}>
           {{ error_campo(errores, 'fecha_desde') }}
         </div>
         <div class="campo">
           <label for="fecha_hasta">Hasta</label>
-          <input class="entrada" id="fecha_hasta" name="fecha_hasta" type="date" required value="{{ v.get('fecha_hasta', '') }}"{{ invalido(errores, 'fecha_hasta') }}>
+          <input class="entrada" id="fecha_hasta" name="fecha_hasta" type="date" required value="{{ v.get('fecha_hasta') or (editar.fecha_hasta.strftime('%Y-%m-%d') if modo_editar else '') }}"{{ invalido(errores, 'fecha_hasta') }}>
           {{ error_campo(errores, 'fecha_hasta') }}
         </div>
       </div>
       <div class="acciones">
-        <button class="boton" type="submit">Guardar acceso</button>
+        <button class="boton" type="submit">{{ 'Guardar cambios' if modo_editar else 'Guardar acceso' }}</button>
         <a class="boton boton--secundario" href="{{ url_for('admin.accesos') }}">Cancelar</a>
       </div>
     </form>

@@ -47,6 +47,8 @@ def crear(formulario):
     """Devuelve (errores, datos)."""
     datos = {"username": (formulario.get("username") or "").strip(),
              "password": formulario.get("password") or ""}
+    if not radius.activo():
+        return {"username": "La sincronización con RADIUS está desactivada."}, datos
     errores = {}
     if not _usuario_valido(datos["username"]):
         errores["username"] = "Ingrese una cédula (10 dígitos) o un RUC (13 dígitos) válidos."
@@ -64,6 +66,8 @@ def crear(formulario):
 def cambiar_clave(username, formulario):
     """Cambia solo la contraseña de una cuenta de red. Devuelve (errores, datos)."""
     datos = {"username": username, "password": formulario.get("password") or ""}
+    if not radius.activo():
+        return {"password": "La sincronización con RADIUS está desactivada."}, datos
     errores = {}
     if not radius.es_cuenta_red(username):
         errores["password"] = "La cuenta de red no existe."

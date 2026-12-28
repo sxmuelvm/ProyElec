@@ -131,7 +131,6 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 - **Salas:** crear, editar y eliminar (foto obligatoria, PNG o JPG, máximo 2 MB).
 - **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** quita el acceso al sistema, a las salas y al Wi-Fi pero conserva el usuario (se puede **Reactivar**). Siguiendo la práctica de un sistema real, los usuarios **no se eliminan**, solo se desactivan. El autenticador se puede **activar** (código QR) o **quitar** desde la misma tabla. No se puede eliminar ni desactivar el propio usuario ni el último administrador. La auditoría y las lecturas de sensores no se borran desde el sistema, porque son el historial.
 - **Accesos:** salas por usuario con fecha desde / hasta; cada acceso se puede **editar** (cambiar el período) o **quitar**, sin borrarlo y recrearlo.
-- **Cuentas de red:** cuentas que solo tienen Wi-Fi (invitados, proveedores), creadas directamente en el servidor RADIUS (grupo `invitados`) sin ser usuarios del sistema; se crean, se les cambia la contraseña y se eliminan desde el panel, y el *insert* va únicamente a la base `radius`.
 - **Generar clave:** solo se usa en el modo `2FA_ADMIN`.
 - **Auditoría:** últimos 200 eventos con filtro por tipo, origen (web, lector, sistema) y texto; muestra quién hizo cada cambio. Incluye los intentos de Wi-Fi registrados por FreeRADIUS.
 - **Configuración:** modo de autenticación, umbral de alerta de temperatura y cada cuánto se guarda una lectura.

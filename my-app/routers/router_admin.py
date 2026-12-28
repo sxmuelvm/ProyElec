@@ -3,7 +3,7 @@ configuración y auditoría)."""
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import config
-from controllers import (acceso_controller, red_controller, area_controller, autenticador_controller, clave_controller,
+from controllers import (acceso_controller, area_controller, autenticador_controller, clave_controller,
                          configuracion_controller, usuario_controller)
 from models import auditoria_model, clave_model, lectura_model
 from seguridad.decoradores import rol_requerido
@@ -175,48 +175,6 @@ def editar_acceso(id_acceso):
         return _pantalla_accesos(datos, errores, 422, nuevo=False, editar=acceso)
     flash("Acceso actualizado.", "exito")
     return redirect(url_for("admin.accesos"))
-
-
-# ---------------- Cuentas de red (solo RADIUS) ----------------
-@bp.get("/red")
-@rol_requerido("admin")
-def cuentas_red():
-    editar = request.args.get("editar")
-    return _pantalla_red(None, {}, nuevo=request.args.get("nuevo") == "1", editar=editar)
-
-
-def _pantalla_red(datos, errores, estado=200, nuevo=True, editar=None):
-    return render_template("admin/cuentas_red.html", cuentas=red_controller.listar(),
-                           disponible=red_controller.disponible(), nuevo=nuevo,
-                           datos=datos, errores=errores, editar=editar), estado
-
-
-@bp.post("/red/crear")
-@rol_requerido("admin")
-def crear_cuenta_red():
-    errores, datos = red_controller.crear(request.form)
-    if errores:
-        return _pantalla_red(datos, errores, 422, nuevo=True)
-    flash("Cuenta de red creada. Ya puede conectarse al Wi-Fi.", "exito")
-    return redirect(url_for("admin.cuentas_red"))
-
-
-@bp.post("/red/<username>/clave")
-@rol_requerido("admin")
-def clave_cuenta_red(username):
-    errores, datos = red_controller.cambiar_clave(username, request.form)
-    if errores:
-        return _pantalla_red(datos, errores, 422, nuevo=False, editar=username)
-    flash("Contraseña de la cuenta de red actualizada.", "exito")
-    return redirect(url_for("admin.cuentas_red"))
-
-
-@bp.post("/red/<username>/eliminar")
-@rol_requerido("admin")
-def eliminar_cuenta_red(username):
-    error = red_controller.eliminar(username)
-    flash(error or "Cuenta de red eliminada.", "error" if error else "exito")
-    return redirect(url_for("admin.cuentas_red"))
 
 
 # ---------------- Generar clave ----------------

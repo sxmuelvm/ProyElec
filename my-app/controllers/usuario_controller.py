@@ -73,7 +73,7 @@ def guardar(formulario, id_usuario=None):
         return errores, datos
 
     datos["id_rol"] = int(datos["id_rol"])
-    # Usuario y credenciales Wi-Fi en UNA transacción: se guarda todo o nada.
+    # Primero se guarda al usuario; el Wi-Fi se sincroniza después (de mejor esfuerzo).
     with sesion():
         if id_usuario:
             cedula_anterior = usuario_model.cedula_de(id_usuario)
@@ -82,12 +82,13 @@ def guardar(formulario, id_usuario=None):
             usuario_model.actualizar(id_usuario, datos)
             if password:
                 usuario_model.cambiar_password(id_usuario, contrasenas.generar(password))
-            radius.guardar_usuario(datos["cedula"], datos["id_rol"], password or None, cedula_anterior)
+            sincronizar = (datos["cedula"], datos["id_rol"], password or None, cedula_anterior)
         else:
             datos["password"] = contrasenas.generar(password)
             usuario_model.crear(datos)
             datos.pop("password")
-            radius.guardar_usuario(datos["cedula"], datos["id_rol"], password)
+            sincronizar = (datos["cedula"], datos["id_rol"], password, None)
+    radius.guardar_usuario(*sincronizar)
     return {}, datos
 
 
@@ -106,7 +107,7 @@ def desactivar(id_usuario, id_sesion):
         return "Debe quedar al menos un administrador."
     with sesion():
         usuario_model.desactivar(id_usuario)
-        radius.eliminar_usuario(usuario["cedula"])
+    radius.eliminar_usuario(usuario["cedula"])
     return None
 
 
@@ -117,7 +118,7 @@ def reactivar(id_usuario):
         return "El usuario no existe o ya está activo."
     with sesion():
         usuario_model.reactivar(id_usuario)
-        radius.guardar_usuario(usuario["cedula"], usuario["id_rol"])   # el Wi-Fi vuelve con una contraseña nueva
+    radius.guardar_usuario(usuario["cedula"], usuario["id_rol"])   # el Wi-Fi vuelve con una contraseña nueva
     return None
 
 
@@ -134,5 +135,5 @@ def eliminar(id_usuario, id_sesion):
         auditoria_model.registrar("USUARIO_ELIMINADO", "WEB", detalle=(
             f'{usuario["nombre_usuario"]} {usuario["apellido_usuario"]} · cédula {usuario["cedula"]}'))
         usuario_model.eliminar(id_usuario)
-        radius.eliminar_usuario(usuario["cedula"])
+    radius.eliminar_usuario(usuario["cedula"])
     return None

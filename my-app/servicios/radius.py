@@ -22,29 +22,38 @@ def nt_password(password):
 
 
 def guardar_usuario(cedula, id_rol, password=None, cedula_anterior=None):
-    """Crea o actualiza las credenciales Wi-Fi. password=None conserva la contraseña actual."""
+    """Crea o actualiza las credenciales Wi-Fi. password=None conserva la contraseña actual.
+    De mejor esfuerzo: si RADIUS no está disponible, se registra el fallo sin interrumpir
+    la gestión del usuario."""
     if not activo():
         return
-    with sesion() as s:
-        if cedula_anterior and cedula_anterior != cedula:
-            s.execute(update(RadCheck).where(RadCheck.username == cedula_anterior).values(username=cedula))
-            s.execute(update(RadUserGroup).where(RadUserGroup.username == cedula_anterior)
-                      .values(username=cedula))
-        if password is not None:
-            s.execute(delete(RadCheck).where(RadCheck.username == cedula,
-                                             RadCheck.attribute.in_(("NT-Password", "Cleartext-Password"))))
-            s.add(RadCheck(username=cedula, attribute="NT-Password", op=":=", value=nt_password(password)))
-        s.execute(delete(RadUserGroup).where(RadUserGroup.username == cedula))
-        s.add(RadUserGroup(username=cedula, groupname=GRUPOS.get(id_rol, "usuarios"), priority=1))
+    try:
+        with sesion() as s:
+            if cedula_anterior and cedula_anterior != cedula:
+                s.execute(update(RadCheck).where(RadCheck.username == cedula_anterior).values(username=cedula))
+                s.execute(update(RadUserGroup).where(RadUserGroup.username == cedula_anterior)
+                          .values(username=cedula))
+            if password is not None:
+                s.execute(delete(RadCheck).where(RadCheck.username == cedula,
+                                                 RadCheck.attribute.in_(("NT-Password", "Cleartext-Password"))))
+                s.add(RadCheck(username=cedula, attribute="NT-Password", op=":=", value=nt_password(password)))
+            s.execute(delete(RadUserGroup).where(RadUserGroup.username == cedula))
+            s.add(RadUserGroup(username=cedula, groupname=GRUPOS.get(id_rol, "usuarios"), priority=1))
+    except Exception:
+        log.exception("no se pudo sincronizar el Wi-Fi de %s", cedula)
 
 
 def eliminar_usuario(cedula):
-    """Quita el acceso Wi-Fi (al desactivar el usuario)."""
+    """Quita el acceso Wi-Fi (al desactivar o eliminar). De mejor esfuerzo: tolera que
+    RADIUS no esté disponible."""
     if not activo() or not cedula:
         return
-    with sesion() as s:
-        s.execute(delete(RadCheck).where(RadCheck.username == cedula))
-        s.execute(delete(RadUserGroup).where(RadUserGroup.username == cedula))
+    try:
+        with sesion() as s:
+            s.execute(delete(RadCheck).where(RadCheck.username == cedula))
+            s.execute(delete(RadUserGroup).where(RadUserGroup.username == cedula))
+    except Exception:
+        log.exception("no se pudo quitar el Wi-Fi de %s", cedula)
 
 
 def intentos_recientes(limite=50):

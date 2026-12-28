@@ -72,7 +72,7 @@ Los integrantes del grupo, con sus cédulas reales (el sistema valida el dígito
 
 | Rol | Nombre | Cédula | Tarjeta (ejemplo) | Salas |
 |---|---|---|---|---|
-| Administrador | Samuel Vallejo | 0107482689 | A1B2C3D4 | Todas |
+| Administrador | Samuel Vallejo | 0107482689 | — (sin tarjeta) | Todas |
 | Usuario | Christian Criollo | 0107065617 | 4DA6CB01 | Monitoreo, Servidores, Baterías |
 | Usuario | Félix Ayavaca | 0107359804 | 6EDB4906 | Baterías |
 | Usuario | Edisson Bravo | 0151229044 | 6D263103 | Infraestructura |

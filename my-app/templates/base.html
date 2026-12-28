@@ -24,9 +24,9 @@
         {% for endpoint, texto, ic in [('admin.monitoreo', 'Monitoreo', 'monitoreo'), ('admin.salas', 'Salas', 'salas'), ('admin.usuarios', 'Usuarios', 'usuarios'), ('admin.accesos', 'Accesos', 'accesos'), ('admin.generar_clave', 'Generar clave', 'clave'), ('admin.auditoria', 'Auditoría', 'auditoria'), ('admin.configuracion', 'Configuración', 'config')] %}
         <a class="menu__enlace{{ ' menu__enlace--activo' if ruta == endpoint }}" href="{{ url_for(endpoint) }}"{% if ruta == endpoint %} aria-current="page"{% endif %}>{{ icono(ic) }}{{ texto }}</a>
         {% endfor %}
-        <span class="menu__titulo">Ingreso</span>
+      {% else %}
+      <a class="menu__enlace{{ ' menu__enlace--activo' if ruta in ('usuario.salas', 'usuario.acceso') }}" href="{{ url_for('usuario.salas') }}"{% if ruta == 'usuario.salas' %} aria-current="page"{% endif %}>{{ icono('puerta') }}Salas</a>
       {% endif %}
-      <a class="menu__enlace{{ ' menu__enlace--activo' if ruta in ('usuario.salas', 'usuario.acceso') }}" href="{{ url_for('usuario.salas') }}"{% if ruta == 'usuario.salas' %} aria-current="page"{% endif %}>{{ icono('puerta') }}{{ 'Ingresar a sala' if es_admin else 'Salas' }}</a>
     </nav>
     <div class="menu__pie">
       <form method="post" action="{{ url_for('auth.logout') }}">

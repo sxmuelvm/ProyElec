@@ -41,6 +41,7 @@ Copie `.env.example` como `.env` (en la raíz del proyecto, junto a este README)
 | `DB_USER` / `DB_PASS` | `usuariotec` / `uno234cinco` |
 | `CLAVE_CIFRADO` | `py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` (después de instalar las dependencias) |
 | `SERIAL_PUERTO` | `COM3` (el que tenga el Arduino) o vacío si aún no lo conecta |
+| `RADIUS_DB` | `radius` (nombre de la base de FreeRADIUS; opcional, ya es el valor por defecto) |
 
 El `.env` **nunca** se sube a Git. Use valores distintos en Windows, en la máquina virtual y en la nube.
 
@@ -128,8 +129,9 @@ Si el administrador tiene autenticador registrado, después de la contraseña se
 **Administrador**
 - **Monitoreo:** temperatura, humedad y velocidad del ventilador en vivo, gráfico de las últimas lecturas, estado del lector (con los dígitos que se escriben, opcional para la demostración) y últimos eventos del lector.
 - **Salas:** crear, editar y eliminar (foto obligatoria, PNG o JPG, máximo 2 MB).
-- **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** quita el acceso al sistema, a las salas y al Wi-Fi pero conserva el usuario (se puede **Reactivar**); **Eliminar** lo borra para siempre, y sus eventos de auditoría quedan con su nombre y cédula en el detalle. El autenticador se puede **activar** (código QR) o **quitar** desde la misma tabla. No se puede eliminar ni desactivar el propio usuario ni el último administrador. La auditoría y las lecturas de sensores no se borran desde el sistema, porque son el historial.
-- **Accesos:** salas por usuario con fecha desde / hasta.
+- **Usuarios:** crear y editar con cédula validada; la tarjeta es **opcional** y se puede capturar con el lector físico. **Desactivar** quita el acceso al sistema, a las salas y al Wi-Fi pero conserva el usuario (se puede **Reactivar**). Siguiendo la práctica de un sistema real, los usuarios **no se eliminan**, solo se desactivan. El autenticador se puede **activar** (código QR) o **quitar** desde la misma tabla. No se puede eliminar ni desactivar el propio usuario ni el último administrador. La auditoría y las lecturas de sensores no se borran desde el sistema, porque son el historial.
+- **Accesos:** salas por usuario con fecha desde / hasta; cada acceso se puede **editar** (cambiar el período) o **quitar**, sin borrarlo y recrearlo.
+- **Cuentas de red:** cuentas que solo tienen Wi-Fi (invitados, proveedores), creadas directamente en el servidor RADIUS (grupo `invitados`) sin ser usuarios del sistema; se crean, se les cambia la contraseña y se eliminan desde el panel, y el *insert* va únicamente a la base `radius`.
 - **Generar clave:** solo se usa en el modo `2FA_ADMIN`.
 - **Auditoría:** últimos 200 eventos con filtro por tipo, origen (web, lector, sistema) y texto; muestra quién hizo cada cambio. Incluye los intentos de Wi-Fi registrados por FreeRADIUS.
 - **Configuración:** modo de autenticación, umbral de alerta de temperatura y cada cuánto se guarda una lectura.
@@ -265,6 +267,7 @@ URL_PUBLICA=http://192.168.56.10
 SERIAL_PUERTO=/dev/ttyUSB0
 LOG_DIR=/var/log/tecnotech
 RADIUS_SINCRONIZAR=1
+RADIUS_DB=radius
 ```
 
 Servicios (archivos en `despliegue/`):
@@ -353,3 +356,4 @@ ProyElec/
 | `SESION_MIN` | `30` | Cierre de sesión por inactividad |
 | `COSTO_BCRYPT` | `12` | Costo de bcrypt |
 | `SEGUNDOS_FOCO` | `60` | Segundos que la luz queda encendida en la pantalla web |
+| `RADIUS_SINCRONIZAR` / `RADIUS_DB` | `1` / `radius` | Copiar credenciales al Wi-Fi y nombre de la base de FreeRADIUS |
